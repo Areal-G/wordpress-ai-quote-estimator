@@ -141,9 +141,9 @@ export function formatClockTime(date) {
  * time, since that is the time the promise is made in: "noon tomorrow",
  * "noon on Wednesday", or "3:00 PM on Wednesday".
  *
- * @param {string} isoTime   ISO 8601 time with the site's UTC offset, as the API sends it.
- * @param {number} [now]     Current time in milliseconds.
- * @param {string} [locale]  BCP 47 locale tag for the weekday and time.
+ * @param {string} isoTime  ISO 8601 time with the site's UTC offset, as the API sends it.
+ * @param {number} [now]    Current time in milliseconds.
+ * @param {string} [locale] BCP 47 locale tag for the weekday and time.
  * @return {string} Phrase to follow "by".
  */
 export function formatReplyBy(isoTime, now = Date.now(), locale = undefined) {
