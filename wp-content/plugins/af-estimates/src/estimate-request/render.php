@@ -1,0 +1,313 @@
+<?php
+/**
+ * Server render for the estimate request block.
+ *
+ * Prints the whole form, so it is readable, labelled and usable before the view
+ * script loads; the script then adds checks, the progress view and the result.
+ * Renders nothing when the plugin's configuration is unavailable.
+ *
+ * @package AlderFinch\Estimates
+ *
+ * @var array<string, mixed> $attributes Block attributes.
+ * @var string               $content    Rendered inner blocks (extras for the side column).
+ */
+
+declare( strict_types=1 );
+
+defined( 'ABSPATH' ) || exit;
+
+if ( ! function_exists( 'AlderFinch\Estimates\block_config' ) ) {
+	return;
+}
+
+$af_config     = \AlderFinch\Estimates\block_config();
+$af_variant    = 'compact' === ( $attributes['variant'] ?? '' ) ? 'compact' : 'full';
+$af_id         = wp_unique_id( 'af-estimate-' );
+$af_all_types  = array_map( 'strval', (array) ( $af_config['project_types'] ?? array() ) );
+$af_chosen     = array_filter( (array) ( $attributes['projectTypes'] ?? array() ), 'is_string' );
+$af_types      = $af_chosen ? array_intersect_key( $af_all_types, array_flip( $af_chosen ) ) : $af_all_types;
+$af_types      = $af_types ? $af_types : $af_all_types;
+$af_selected   = (string) ( $attributes['selectedType'] ?? '' );
+$af_max_chars  = max( 1, (int) ( $af_config['max_description'] ?? 2000 ) );
+$af_min_chars  = max( 0, (int) ( $af_config['min_description'] ?? 30 ) );
+$af_level      = (int) ( $attributes['headingLevel'] ?? 1 );
+$af_level      = in_array( $af_level, array( 1, 2, 3 ), true ) ? $af_level : 1;
+$af_heading    = 'h' . $af_level;
+$af_subheading = 'h' . ( $af_level + 1 );
+
+if ( ! $af_types ) {
+	return;
+}
+
+if ( 'compact' === $af_variant ) {
+	$af_page_url = (string) ( $attributes['estimatePageUrl'] ?? '' );
+	if ( '' === $af_page_url ) {
+		return;
+	}
+	?>
+	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'af-estimate af-estimate--compact' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core escapes every attribute. ?>>
+		<form class="af-estimate__card" action="<?php echo esc_url( $af_page_url ); ?>" method="get" data-af-handoff>
+			<fieldset class="af-estimate__field">
+				<legend class="af-estimate__label"><?php esc_html_e( 'What are we renovating?', 'af-estimates' ); ?></legend>
+				<div class="af-estimate__chips">
+					<?php foreach ( $af_types as $af_key => $af_label ) : ?>
+						<label class="af-estimate__chip">
+							<input type="radio" name="project_type" value="<?php echo esc_attr( (string) $af_key ); ?>" <?php checked( $af_selected, (string) $af_key ); ?>>
+							<span><?php echo esc_html( $af_label ); ?></span>
+						</label>
+					<?php endforeach; ?>
+				</div>
+			</fieldset>
+			<div class="af-estimate__field">
+				<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-description' ); ?>"><?php esc_html_e( 'Describe the job in your own words', 'af-estimates' ); ?></label>
+				<?php /* No name on purpose: the text travels in sessionStorage, never in the page address. */ ?>
+				<textarea class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-description' ); ?>" rows="3" maxlength="<?php echo esc_attr( (string) $af_max_chars ); ?>" data-af-handoff-description></textarea>
+			</div>
+			<div class="af-estimate__actions">
+				<button type="submit" class="af-estimate__button af-estimate__button--primary"><?php esc_html_e( 'Get my price range', 'af-estimates' ); ?></button>
+				<p class="af-estimate__hint"><?php esc_html_e( 'Free, no phone call needed', 'af-estimates' ); ?></p>
+			</div>
+		</form>
+	</div>
+	<?php
+	return;
+}
+
+$af_heading_text = trim( (string) ( $attributes['heading'] ?? '' ) );
+$af_heading_text = '' !== $af_heading_text ? $af_heading_text : __( 'Tell us about the job', 'af-estimates' );
+$af_show_aside   = (bool) ( $attributes['showAside'] ?? true );
+$af_months       = max( 1, (int) ( $af_config['retention_months'] ?? 12 ) );
+$af_privacy_url  = (string) ( $af_config['privacy_url'] ?? '' );
+
+$af_home_built = array(
+	'before-1960' => __( 'Before 1960', 'af-estimates' ),
+	'1960-1990'   => __( '1960 to 1990', 'af-estimates' ),
+	'after-1990'  => __( 'After 1990', 'af-estimates' ),
+	'unknown'     => __( 'Not sure', 'af-estimates' ),
+);
+
+$af_start = array(
+	'asap'     => __( 'As soon as possible', 'af-estimates' ),
+	'3-months' => __( 'In the next 3 months', 'af-estimates' ),
+	'6-months' => __( 'In 3 to 6 months', 'af-estimates' ),
+	'planning' => __( 'Just planning for now', 'af-estimates' ),
+);
+
+$af_finishes = array(
+	'budget'  => array( __( 'Budget-friendly', 'af-estimates' ), __( 'Stock cabinets, laminate', 'af-estimates' ) ),
+	'mid'     => array( __( 'Mid-range', 'af-estimates' ), __( 'Semi-custom, quartz', 'af-estimates' ) ),
+	'premium' => array( __( 'Premium', 'af-estimates' ), __( 'Custom, stone, built-ins', 'af-estimates' ) ),
+);
+
+$af_client_config = array(
+	'restUrl'        => esc_url_raw( (string) ( $af_config['rest_url'] ?? '' ) ),
+	'nonce'          => (string) ( $af_config['nonce'] ?? '' ),
+	'bookingUrl'     => esc_url_raw( (string) ( $af_config['booking_url'] ?? '' ) ),
+	'homeUrl'        => home_url( '/' ),
+	'phone'          => (string) ( $af_config['phone'] ?? '' ),
+	'projectTypes'   => array_map( 'strval', array_keys( $af_types ) ),
+	'minDescription' => $af_min_chars,
+	'maxDescription' => $af_max_chars,
+	'headingLevel'   => $af_level,
+);
+
+$af_wrapper = get_block_wrapper_attributes(
+	array(
+		'class'          => 'af-estimate af-estimate--full' . ( $af_show_aside ? ' has-aside' : '' ),
+		'data-af-config' => (string) wp_json_encode( $af_client_config ),
+		'data-af-view'   => 'form',
+	)
+);
+
+/**
+ * Prints a field's hidden error line; the view script fills and shows it.
+ *
+ * Written as a closure so a page with two estimate blocks doesn't declare it twice.
+ *
+ * @param string $field Field name.
+ */
+$af_error = static function ( string $field ) use ( $af_id ): void {
+	?>
+	<p class="af-estimate__error" id="<?php echo esc_attr( $af_id . '-' . $field . '-error' ); ?>" data-af-error="<?php echo esc_attr( $field ); ?>" hidden>
+		<svg class="af-estimate__error-icon" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M10 5v6M10 14v1" stroke-width="2.2" stroke-linecap="round"/></svg>
+		<span data-af-error-text></span>
+	</p>
+	<?php
+};
+?>
+<div <?php echo $af_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core escapes every attribute. ?>>
+	<div class="af-estimate__layout">
+		<div class="af-estimate__header">
+			<ol class="af-estimate__steps" aria-label="<?php esc_attr_e( 'Steps', 'af-estimates' ); ?>">
+				<li data-af-step="project" aria-current="step"><?php esc_html_e( '1 Your project', 'af-estimates' ); ?></li>
+				<li data-af-step="estimate"><?php esc_html_e( '2 Your estimate', 'af-estimates' ); ?></li>
+				<li data-af-step="visit"><?php esc_html_e( '3 Site visit', 'af-estimates' ); ?></li>
+			</ol>
+			<<?php echo tag_escape( $af_heading ); ?> class="af-estimate__title" tabindex="-1" data-af-title><?php echo esc_html( $af_heading_text ); ?></<?php echo tag_escape( $af_heading ); ?>>
+			<p class="af-estimate__lead" data-af-lead><?php esc_html_e( "Write it the way you'd explain it to a friend. The more you say, the tighter your range.", 'af-estimates' ); ?></p>
+		</div>
+
+		<div class="af-estimate__body" data-af-body>
+			<div class="af-estimate__notice-area" data-af-notice></div>
+
+			<div class="af-estimate__summary" data-af-summary tabindex="-1" hidden></div>
+
+			<form class="af-estimate__form" method="post" novalidate data-af-form>
+				<fieldset class="af-estimate__field" aria-describedby="<?php echo esc_attr( $af_id . '-project_type-hint' ); ?>" data-af-field="project_type">
+					<legend class="af-estimate__label"><?php esc_html_e( 'Type of project', 'af-estimates' ); ?></legend>
+					<p class="af-estimate__sr-only" id="<?php echo esc_attr( $af_id . '-project_type-hint' ); ?>"><?php esc_html_e( 'Required. Choose one.', 'af-estimates' ); ?></p>
+					<div class="af-estimate__chips">
+						<?php foreach ( $af_types as $af_key => $af_label ) : ?>
+							<label class="af-estimate__chip">
+								<input type="radio" name="project_type" value="<?php echo esc_attr( (string) $af_key ); ?>" required <?php checked( $af_selected, (string) $af_key ); ?>>
+								<span><?php echo esc_html( $af_label ); ?></span>
+							</label>
+						<?php endforeach; ?>
+					</div>
+					<?php $af_error( 'project_type' ); ?>
+				</fieldset>
+
+				<div class="af-estimate__field" data-af-field="description">
+					<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-description' ); ?>"><?php esc_html_e( 'Describe the job', 'af-estimates' ); ?></label>
+					<textarea class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-description' ); ?>" name="description" rows="5" required minlength="<?php echo esc_attr( (string) $af_min_chars ); ?>" maxlength="<?php echo esc_attr( (string) $af_max_chars ); ?>" aria-describedby="<?php echo esc_attr( $af_id . '-description-hint ' . $af_id . '-description-count' ); ?>"></textarea>
+					<div class="af-estimate__field-foot">
+						<p class="af-estimate__hint" id="<?php echo esc_attr( $af_id . '-description-hint' ); ?>"><?php esc_html_e( 'Room size, what stays, what moves, any finishes you have in mind.', 'af-estimates' ); ?></p>
+						<p class="af-estimate__hint af-estimate__count" id="<?php echo esc_attr( $af_id . '-description-count' ); ?>">
+							<?php
+							printf(
+								/* translators: 1: characters typed so far, 2: the most characters allowed. */
+								esc_html__( '%1$s / %2$s', 'af-estimates' ),
+								'<span data-af-count>0</span>',
+								esc_html( number_format_i18n( $af_max_chars ) )
+							);
+							?>
+							<span class="af-estimate__sr-only"><?php esc_html_e( 'characters', 'af-estimates' ); ?></span>
+						</p>
+					</div>
+					<?php $af_error( 'description' ); ?>
+				</div>
+
+				<div class="af-estimate__row af-estimate__row--3">
+					<div class="af-estimate__field" data-af-field="home_built">
+						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-home_built' ); ?>"><?php esc_html_e( 'Home built', 'af-estimates' ); ?></label>
+						<select class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-home_built' ); ?>" name="home_built" required>
+							<option value=""><?php esc_html_e( 'Choose one', 'af-estimates' ); ?></option>
+							<?php foreach ( $af_home_built as $af_value => $af_label ) : ?>
+								<option value="<?php echo esc_attr( $af_value ); ?>"><?php echo esc_html( $af_label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<?php $af_error( 'home_built' ); ?>
+					</div>
+					<div class="af-estimate__field" data-af-field="start">
+						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-start' ); ?>"><?php esc_html_e( 'Start', 'af-estimates' ); ?></label>
+						<select class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-start' ); ?>" name="start" required>
+							<option value=""><?php esc_html_e( 'Choose one', 'af-estimates' ); ?></option>
+							<?php foreach ( $af_start as $af_value => $af_label ) : ?>
+								<option value="<?php echo esc_attr( $af_value ); ?>"><?php echo esc_html( $af_label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<?php $af_error( 'start' ); ?>
+					</div>
+					<div class="af-estimate__field" data-af-field="zip">
+						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-zip' ); ?>"><?php esc_html_e( 'ZIP code', 'af-estimates' ); ?></label>
+						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-zip' ); ?>" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" required>
+						<?php $af_error( 'zip' ); ?>
+					</div>
+				</div>
+
+				<fieldset class="af-estimate__field" data-af-field="finish">
+					<legend class="af-estimate__label"><?php esc_html_e( 'Finishes', 'af-estimates' ); ?></legend>
+					<div class="af-estimate__row af-estimate__row--3">
+						<?php foreach ( $af_finishes as $af_value => $af_finish ) : ?>
+							<label class="af-estimate__option-card">
+								<input type="radio" name="finish" value="<?php echo esc_attr( $af_value ); ?>" required>
+								<span>
+									<strong><?php echo esc_html( $af_finish[0] ); ?></strong>
+									<span class="af-estimate__hint"><?php echo esc_html( $af_finish[1] ); ?></span>
+								</span>
+							</label>
+						<?php endforeach; ?>
+					</div>
+					<?php $af_error( 'finish' ); ?>
+				</fieldset>
+
+				<div class="af-estimate__row af-estimate__row--2 af-estimate__contact">
+					<div class="af-estimate__field" data-af-field="name">
+						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-name' ); ?>"><?php esc_html_e( 'Your name', 'af-estimates' ); ?></label>
+						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-name' ); ?>" name="name" type="text" autocomplete="name" maxlength="120" required>
+						<?php $af_error( 'name' ); ?>
+					</div>
+					<div class="af-estimate__field" data-af-field="email">
+						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-email' ); ?>"><?php esc_html_e( 'Email', 'af-estimates' ); ?></label>
+						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-email' ); ?>" name="email" type="email" autocomplete="email" required>
+						<?php $af_error( 'email' ); ?>
+					</div>
+					<div class="af-estimate__field" data-af-field="phone">
+						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-phone' ); ?>">
+							<?php esc_html_e( 'Phone', 'af-estimates' ); ?>
+							<span class="af-estimate__optional"><?php esc_html_e( '(optional)', 'af-estimates' ); ?></span>
+						</label>
+						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-phone' ); ?>" name="phone" type="tel" autocomplete="tel" maxlength="30">
+						<?php $af_error( 'phone' ); ?>
+					</div>
+				</div>
+
+				<div class="af-estimate__trap" aria-hidden="true">
+					<label for="<?php echo esc_attr( $af_id . '-website' ); ?>"><?php esc_html_e( 'Leave this empty', 'af-estimates' ); ?></label>
+					<input id="<?php echo esc_attr( $af_id . '-website' ); ?>" name="website" type="text" tabindex="-1" autocomplete="off">
+				</div>
+
+				<div class="af-estimate__field" data-af-field="consent">
+					<label class="af-estimate__consent">
+						<input type="checkbox" name="consent" value="1" required>
+						<span>
+							<?php
+							printf(
+								/* translators: 1: how many months details are kept, 2: link to the privacy notice. */
+								esc_html(
+									_n(
+										'Send my description to our estimating assistant to draft the price range. It runs on Claude, an AI model by Anthropic. We keep your details for %1$s month. %2$s',
+										'Send my description to our estimating assistant to draft the price range. It runs on Claude, an AI model by Anthropic. We keep your details for %1$s months. %2$s',
+										$af_months,
+										'af-estimates'
+									)
+								),
+								esc_html( number_format_i18n( $af_months ) ),
+								'' !== $af_privacy_url ? '<a href="' . esc_url( $af_privacy_url ) . '">' . esc_html__( 'Privacy notice', 'af-estimates' ) . '</a>' : ''
+							);
+							?>
+						</span>
+					</label>
+					<?php $af_error( 'consent' ); ?>
+				</div>
+
+				<div class="af-estimate__actions">
+					<button type="submit" class="af-estimate__button af-estimate__button--primary"><?php esc_html_e( 'Get my price range', 'af-estimates' ); ?></button>
+					<p class="af-estimate__hint"><?php esc_html_e( 'Takes about a minute. Nobody will call unless you ask.', 'af-estimates' ); ?></p>
+				</div>
+			</form>
+
+			<div class="af-estimate__working" data-af-working hidden></div>
+			<div class="af-estimate__result" data-af-result hidden></div>
+			<p class="af-estimate__sr-only" aria-live="polite" data-af-live></p>
+		</div>
+
+		<?php if ( $af_show_aside ) : ?>
+			<aside class="af-estimate__aside" aria-label="<?php esc_attr_e( 'About your estimate', 'af-estimates' ); ?>">
+				<div class="af-estimate__panel">
+					<<?php echo tag_escape( $af_subheading ); ?> class="af-estimate__panel-title"><?php esc_html_e( "What you'll get", 'af-estimates' ); ?></<?php echo tag_escape( $af_subheading ); ?>>
+					<ol class="af-estimate__benefits">
+						<li><?php esc_html_e( 'A price range for the whole job', 'af-estimates' ); ?></li>
+						<li><?php esc_html_e( 'Every line priced from our own price book', 'af-estimates' ); ?></li>
+						<li><?php esc_html_e( 'The questions that would narrow it down', 'af-estimates' ); ?></li>
+					</ol>
+				</div>
+				<div class="af-estimate__note">
+					<strong><?php esc_html_e( 'A guide price, not a contract', 'af-estimates' ); ?></strong>
+					<p><?php esc_html_e( 'Your project lead checks every estimate and fixes the price after measuring at your home.', 'af-estimates' ); ?></p>
+				</div>
+				<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- inner blocks escape their own output. ?>
+			</aside>
+		<?php endif; ?>
+	</div>
+</div>
