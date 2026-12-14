@@ -422,6 +422,11 @@ textarea.af-estimate__input {
 		margin: 0;
 	}
 
+	// Room between the links keeps each one a 24px target (WCAG 2.5.8).
+	li + li {
+		margin-top: 8px;
+	}
+
 	a {
 		font-weight: 600;
 		color: color(error);
