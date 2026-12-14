@@ -1,0 +1,119 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    js:
+        name: JavaScript and CSS
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - run: npm ci
+            - run: npm run lint:js
+            - run: npm run lint:css
+            - run: npm run format:check
+            - run: npm run test:unit
+            - run: npm run test:stub
+            - run: npm run test:playground
+            - run: npm run build
+
+    php:
+        name: PHP
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        services:
+            mariadb:
+                image: mariadb:11.4
+                env:
+                    MARIADB_DATABASE: wordpress_tests
+                    MARIADB_USER: wordpress
+                    MARIADB_PASSWORD: wordpress
+                    MARIADB_ROOT_PASSWORD: root
+                ports:
+                    - 3306:3306
+                options: >-
+                    --health-cmd="healthcheck.sh --connect --innodb_initialized"
+                    --health-interval=5s
+                    --health-timeout=5s
+                    --health-retries=20
+        env:
+            WP_TESTS_DB_NAME: wordpress_tests
+            WP_TESTS_DB_USER: wordpress
+            WP_TESTS_DB_PASSWORD: wordpress
+            WP_TESTS_DB_HOST: 127.0.0.1:3306
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  extensions: mysqli, intl
+                  coverage: none
+                  tools: composer:v2
+
+            - name: Install Composer packages
+              uses: ramsey/composer-install@v3
+
+            - run: composer lint
+            - run: composer analyse
+            - run: composer test
+
+    e2e:
+        name: Browser tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        needs: [js]
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - run: npm ci
+            - run: npm run build
+
+            - name: Start the local stack
+              run: docker compose up -d --wait
+
+            - name: Build the site
+              run: docker compose run --rm -T cli
+
+            - run: npx playwright install --with-deps chromium
+
+            - run: npm run test:e2e
+
+            - name: Show the stack's logs
+              if: failure()
+              run: docker compose logs --no-color --tail=200
+
+            - uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: playwright-report
+                  path: |
+                      playwright-report/
+                      test-results/
+                  retention-days: 14
+
+            - name: Stop the local stack
+              if: always()
+              run: docker compose down -v
