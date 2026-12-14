@@ -1,0 +1,34 @@
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"af-header-part"} /-->
+
+<!-- wp:group {"tagName":"main","className":"af-prose","layout":{"type":"constrained"}} -->
+<main class="wp-block-group af-prose">
+	<!-- wp:group {"align":"full","className":"af-page-head","layout":{"type":"constrained"}} -->
+	<div class="wp-block-group alignfull af-page-head">
+		<!-- wp:alder-finch/breadcrumbs /-->
+		<!-- wp:query-title {"type":"search"} /-->
+		<!-- wp:search {"label":"Search","buttonText":"Search"} /-->
+	</div>
+	<!-- /wp:group -->
+	<!-- wp:query {"queryId":1,"query":{"perPage":10,"pages":0,"offset":0,"postType":"any","order":"desc","orderBy":"date","inherit":true},"align":"full","layout":{"type":"constrained"}} -->
+	<div class="wp-block-query alignfull">
+		<!-- wp:post-template {"className":"af-stack"} -->
+		<!-- wp:post-title {"isLink":true,"fontSize":"large"} /-->
+		<!-- wp:post-excerpt /-->
+		<!-- /wp:post-template -->
+		<!-- wp:query-pagination -->
+		<!-- wp:query-pagination-previous /-->
+		<!-- wp:query-pagination-numbers /-->
+		<!-- wp:query-pagination-next /-->
+		<!-- /wp:query-pagination -->
+		<!-- wp:query-no-results -->
+		<!-- wp:paragraph -->
+		<p>Nothing here yet. Try the search, or go back to the home page.</p>
+		<!-- /wp:paragraph -->
+		<!-- wp:search {"label":"Search","buttonText":"Search"} /-->
+		<!-- /wp:query-no-results -->
+	</div>
+	<!-- /wp:query -->
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"div","className":"af-footer-part"} /-->
