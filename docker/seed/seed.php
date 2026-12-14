@@ -28,6 +28,7 @@ if ( '' === $alder_finch_webhook_url || '' === $alder_finch_webhook_secret ) {
 }
 
 try {
+	Site::configure_wordpress();
 	Site::build_pages();
 	WP_CLI::log( 'Pages: ' . count( Site::PAGES ) . ' pages, the front page and the privacy policy are in place.' );
 
@@ -35,7 +36,7 @@ try {
 	Site::configure_estimates( $alder_finch_webhook_url, $alder_finch_webhook_secret );
 	WP_CLI::log( 'Settings: leads go to ' . $alder_finch_webhook_url . '.' );
 
-	$alder_finch_leads = new Sample_Leads( Plugin::instance() );
+	$alder_finch_leads = new Sample_Leads( Plugin::instance(), $alder_finch_webhook_url );
 	foreach ( $alder_finch_leads->seed() as $alder_finch_line ) {
 		WP_CLI::log( 'Lead ' . $alder_finch_line );
 	}

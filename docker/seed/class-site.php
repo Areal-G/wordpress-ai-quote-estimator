@@ -78,6 +78,20 @@ final class Site {
 	);
 
 	/**
+	 * Sets the site's name, tagline, time zone and pretty permalinks.
+	 */
+	public static function configure_wordpress(): void {
+		global $wp_rewrite;
+
+		update_option( 'blogname', 'Alder & Finch Renovation' );
+		update_option( 'blogdescription', 'Kitchen and bathroom remodels in Tacoma, WA' );
+		update_option( 'timezone_string', 'America/Los_Angeles' );
+
+		$wp_rewrite->set_permalink_structure( '/%postname%/' );
+		flush_rewrite_rules( false );
+	}
+
+	/**
 	 * Builds the pages and the reading and privacy settings.
 	 */
 	public static function build_pages(): void {
