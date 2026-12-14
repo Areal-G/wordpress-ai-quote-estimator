@@ -314,6 +314,22 @@ a.af-link-strong {
 
 @media (max-width: 781px) {
 
+	/*
+	 * Phones show the photo between the lead and the estimate card, as on the
+	 * phone board, which keeps the priority-loaded photo above the fold.
+	 */
+	.af-hero .af-split {
+		gap: var(--wp--preset--spacing--50);
+	}
+
+	.af-hero__text {
+		display: contents;
+	}
+
+	.af-hero__text > .wp-block-af-estimates-estimate-request {
+		order: 1;
+	}
+
 	.af-hero__media img {
 		aspect-ratio: 4 / 3;
 	}
