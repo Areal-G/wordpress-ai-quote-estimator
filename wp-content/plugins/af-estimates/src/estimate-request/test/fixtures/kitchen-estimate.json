@@ -1,0 +1,196 @@
+{
+	"status": "estimate",
+	"reference": "AF-2026-0418",
+	"token": "3f9c2b7e1d4a8f6052c1b9e7a3d5f80c",
+	"summary": "Galley kitchen remodel, about 120 sq ft, fridge moved to another wall",
+	"project_type": "kitchen",
+	"finish": "mid",
+	"zip": "98406",
+	"name": "Jordan Reyes",
+	"email": "jordan@example.com",
+	"low": 30300,
+	"high": 42700,
+	"currency": "USD",
+	"items": [
+		{
+			"key": "demo.kitchen",
+			"label": "Strip-out and disposal, kitchen",
+			"unit": "each",
+			"quantity": 1,
+			"unit_low": 1800,
+			"unit_high": 2600,
+			"low": 1800,
+			"high": 2600,
+			"note": "Whole kitchen, floor protected"
+		},
+		{
+			"key": "cab.semi",
+			"label": "Semi-custom cabinets, supplied and fitted",
+			"unit": "lin_ft",
+			"quantity": 22,
+			"unit_low": 600,
+			"unit_high": 800,
+			"low": 13200,
+			"high": 17600,
+			"note": "Uppers and lowers along both runs of a 12 ft galley"
+		},
+		{
+			"key": "ctr.quartz",
+			"label": "Quartz counters with sink cut-out",
+			"unit": "sq_ft",
+			"quantity": 38,
+			"unit_low": 100,
+			"unit_high": 140,
+			"low": 3800,
+			"high": 5320,
+			"note": "Both runs, with an undermount sink cut-out"
+		},
+		{
+			"key": "tile.wall",
+			"label": "Wall tile, set and grouted",
+			"unit": "sq_ft",
+			"quantity": 30,
+			"unit_low": 35,
+			"unit_high": 55,
+			"low": 1050,
+			"high": 1650,
+			"note": "Backsplash between counters and uppers"
+		},
+		{
+			"key": "floor.lvp",
+			"label": "Luxury vinyl plank floor",
+			"unit": "sq_ft",
+			"quantity": 120,
+			"unit_low": 9,
+			"unit_high": 14,
+			"low": 1080,
+			"high": 1680,
+			"note": "12 x 10 ft floor"
+		},
+		{
+			"key": "elec.circuit",
+			"label": "New circuit and outlet",
+			"unit": "each",
+			"quantity": 1,
+			"unit_low": 650,
+			"unit_high": 1100,
+			"low": 650,
+			"high": 1100,
+			"note": "From your note: move the fridge"
+		},
+		{
+			"key": "plumb.reconnect",
+			"label": "Sink, dishwasher and gas reconnection",
+			"unit": "each",
+			"quantity": 1,
+			"unit_low": 900,
+			"unit_high": 1400,
+			"low": 900,
+			"high": 1400,
+			"note": "Sink, dishwasher and the gas range stay in place"
+		},
+		{
+			"key": "light.recessed",
+			"label": "Recessed light, wired and fitted",
+			"unit": "each",
+			"quantity": 6,
+			"unit_low": 350,
+			"unit_high": 500,
+			"low": 2100,
+			"high": 3000,
+			"note": "Recessed and under-cabinet lighting"
+		},
+		{
+			"key": "drywall.repair",
+			"label": "Drywall repair and paint prep",
+			"unit": "each",
+			"quantity": 1,
+			"unit_low": 1400,
+			"unit_high": 2100,
+			"low": 1400,
+			"high": 2100,
+			"note": "Patch after the old cabinets come off"
+		},
+		{
+			"key": "appliance.install",
+			"label": "Appliance installation",
+			"unit": "each",
+			"quantity": 1,
+			"unit_low": 450,
+			"unit_high": 700,
+			"low": 450,
+			"high": 700,
+			"note": "Fridge, range and dishwasher"
+		},
+		{
+			"key": "permit.std",
+			"label": "Permits and inspections",
+			"unit": "each",
+			"quantity": 1,
+			"unit_low": 650,
+			"unit_high": 950,
+			"low": 650,
+			"high": 950,
+			"note": "Electrical and plumbing permits"
+		}
+	],
+	"management": {
+		"percent": 12,
+		"low": 3250,
+		"high": 4572
+	},
+	"questions": [
+		{
+			"question": "Is the fridge moving to an outside wall or an inside wall?",
+			"options": ["Outside wall", "Inside wall", "Not sure"],
+			"why": "An inside wall usually means a shorter, cheaper circuit run."
+		},
+		{
+			"question": "Should the upper cabinets go up to the ceiling?",
+			"options": ["Yes", "No", "Not sure"],
+			"why": ""
+		},
+		{
+			"question": "Do you know what's under the current floor?",
+			"options": ["Wood subfloor", "Old vinyl or tile", "No idea"],
+			"why": "Homes built before 1981 can have asbestos in old flooring."
+		}
+	],
+	"assumptions": [
+		"The layout stays, apart from the fridge",
+		"The gas range is reconnected, not moved",
+		"The subfloor is sound"
+	],
+	"not_included": [
+		{
+			"label": "Appliances themselves",
+			"low": null,
+			"high": null
+		},
+		{
+			"label": "Asbestos test, if needed",
+			"low": 350,
+			"high": 600
+		}
+	],
+	"tiers": [
+		{
+			"label": "Refresh",
+			"low": 18000,
+			"high": 30000
+		},
+		{
+			"label": "Remodel",
+			"low": 38000,
+			"high": 65000
+		},
+		{
+			"label": "Full rebuild",
+			"low": 65000,
+			"high": 110000
+		}
+	],
+	"valid_days": 30,
+	"email_sent": true,
+	"disclosure": "Drafted by our estimating assistant (Claude, by Anthropic) from your description. Every price comes from our price book, not from the AI, and a person checks it before your visit."
+}
