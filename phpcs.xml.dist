@@ -1,9 +1,11 @@
 <?xml version="1.0"?>
 <ruleset name="Alder and Finch">
-	<description>WordPress Coding Standards for the alder-finch theme and the af-estimates plugin.</description>
+	<description>WordPress Coding Standards for the alder-finch theme, the af-estimates plugin, the seed and the Playground demo.</description>
 
-	<!-- The whole of wp-content, so a missing theme or plugin folder (on a branch that has only one of them) is not an error. -->
 	<file>wp-content</file>
+	<file>docker/seed</file>
+	<file>docker/wordpress</file>
+	<file>playground</file>
 
 	<exclude-pattern>*/build/*</exclude-pattern>
 	<exclude-pattern>*/vendor/*</exclude-pattern>

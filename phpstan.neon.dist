@@ -1,8 +1,10 @@
 parameters:
 	level: 8
-	# wp-content as a whole, so a branch with only the theme or only the plugin is analysed without errors.
 	paths:
 		- wp-content
+		- docker/seed
+		- docker/wordpress
+		- playground
 	excludePaths:
 		analyse:
 			- wp-content/*/*/build/*
@@ -10,6 +12,9 @@ parameters:
 			- wp-content/plugins/af-estimates/tests/*
 	bootstrapFiles:
 		- wp-content/plugins/af-estimates/tests/phpstan-bootstrap.php
+	# The seed runs inside WP-CLI.
+	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
 	treatPhpDocTypesAsCertain: false
 	# Kept between runs (the tools container is thrown away after each command); .cache is ignored by git.
 	tmpDir: .cache/phpstan
