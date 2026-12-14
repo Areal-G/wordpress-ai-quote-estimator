@@ -17,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The one place prices live: every tier valid, and the menu and card prices derived from it.
+ *
+ * @phpstan-import-type Service from Services
  */
 final class Services_Test extends TestCase {
 
@@ -79,10 +81,13 @@ final class Services_Test extends TestCase {
 	 *
 	 * @param string $key Service key.
 	 * @return array<string, mixed>
+	 * @phpstan-return Service
 	 */
 	private function service( string $key ): array {
 		$service = Services::find( $key );
-		$this->assertNotNull( $service );
+		if ( null === $service ) {
+			$this->fail( sprintf( 'No service with the key "%s".', $key ) );
+		}
 
 		return $service;
 	}

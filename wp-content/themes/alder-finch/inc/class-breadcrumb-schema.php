@@ -28,7 +28,7 @@ final class Breadcrumb_Schema {
 		}
 
 		$items = array();
-		foreach ( array_values( $trail ) as $index => $crumb ) {
+		foreach ( $trail as $index => $crumb ) {
 			$item = array(
 				'@type'    => 'ListItem',
 				'position' => $index + 1,
