@@ -24,9 +24,10 @@ defined( 'ABSPATH' ) || exit;
 final class Site {
 
 	/**
-	 * The pages, each built from one theme pattern.
+	 * The pages, each built from one theme pattern. A page whose pattern has no lead paragraph gets an excerpt,
+	 * which the theme prints as its meta description.
 	 *
-	 * @var list<array{slug: string, title: string, pattern: string, template?: string}>
+	 * @var list<array{slug: string, title: string, pattern: string, template?: string, excerpt?: string}>
 	 */
 	public const PAGES = array(
 		array(
@@ -64,6 +65,7 @@ final class Site {
 			'title'    => 'Get an estimate',
 			'pattern'  => 'alder-finch/estimate',
 			'template' => 'estimate',
+			'excerpt'  => 'Describe your kitchen, bathroom or whole-home project and see a price range in about a minute, line by line from our own price book. No phone call needed.',
 		),
 	);
 
@@ -107,7 +109,8 @@ final class Site {
 				$page['slug'],
 				$page['title'],
 				sprintf( '<!-- wp:pattern %s /-->', wp_json_encode( array( 'slug' => $page['pattern'] ), JSON_UNESCAPED_SLASHES ) ),
-				$page['template'] ?? ''
+				$page['template'] ?? '',
+				$page['excerpt'] ?? ''
 			);
 		}
 
@@ -115,7 +118,13 @@ final class Site {
 		update_option( 'show_on_front', 'page' );
 		update_option( 'page_on_front', $front_page );
 
-		$privacy_page = self::upsert_page( 'privacy-policy', 'Privacy policy', self::privacy_policy() );
+		$privacy_page = self::upsert_page(
+			'privacy-policy',
+			'Privacy policy',
+			self::privacy_policy(),
+			'',
+			'What we keep when you ask for an estimate, how Claude helps draft it, how long we keep your details and how to get a copy or have them deleted.'
+		);
 		update_option( 'wp_page_for_privacy_policy', $privacy_page );
 	}
 
@@ -180,16 +189,18 @@ final class Site {
 	 * @param string $title    Page title.
 	 * @param string $content  Block markup.
 	 * @param string $template Block template slug, or '' for the default.
+	 * @param string $excerpt  The page's meta description, or '' to use its lead paragraph.
 	 * @return int The page ID.
 	 * @throws RuntimeException When WordPress refuses the page.
 	 */
-	private static function upsert_page( string $slug, string $title, string $content, string $template = '' ): int {
+	private static function upsert_page( string $slug, string $title, string $content, string $template = '', string $excerpt = '' ): int {
 		$page = array(
 			'post_type'    => 'page',
 			'post_status'  => 'publish',
 			'post_name'    => $slug,
 			'post_title'   => $title,
 			'post_content' => $content,
+			'post_excerpt' => $excerpt,
 		);
 
 		$existing = get_page_by_path( $slug, OBJECT, 'page' );
