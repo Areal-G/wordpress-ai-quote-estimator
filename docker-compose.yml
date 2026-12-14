@@ -1,5 +1,36 @@
 name: alder-finch
 
+# The local stack: WordPress on http://localhost:8640, a stand-in for the Claude API and the n8n lead intake on
+# :8641, and Mailpit (the site's outgoing email) on :8642. Nothing here is a real secret, and nothing calls a
+# paid service.
+#
+#   docker compose up -d --wait
+#   docker compose run --rm cli                             # install WordPress, then the pages, settings and leads
+#   docker compose run --rm -T cli wp option get siteurl    # any other WP-CLI command
+
+x-webhook-secret: &webhook-secret alder-finch-local-webhook-secret
+
+x-wordpress-env: &wordpress-env
+    WORDPRESS_DB_HOST: db
+    WORDPRESS_DB_USER: wordpress
+    WORDPRESS_DB_PASSWORD: wordpress
+    WORDPRESS_DB_NAME: wordpress
+    SMTP_HOST: mailpit
+    SMTP_PORT: 1025
+    # WP-Cron's loopback request cannot reach localhost:8640 from inside a container, so the cron service runs
+    # due events instead, as a server's system cron would.
+    WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_ENVIRONMENT_TYPE', 'local' );
+        define( 'DISABLE_WP_CRON', true );
+        define( 'AF_ESTIMATES_API_BASE', 'http://stub-ai:8641' );
+        define( 'AF_ESTIMATES_API_KEY', 'local-stand-in-key' );
+
+x-wordpress-volumes: &wordpress-volumes
+    - wordpress:/var/www/html
+    - ./docker/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+    - ./wp-content/themes/alder-finch:/var/www/html/wp-content/themes/alder-finch
+    - ./wp-content/plugins/af-estimates:/var/www/html/wp-content/plugins/af-estimates
+
 services:
     db:
         image: mariadb:11.4
@@ -21,17 +52,110 @@ services:
         depends_on:
             db:
                 condition: service_healthy
+            stub-ai:
+                condition: service_healthy
+            mailpit:
+                condition: service_healthy
         ports:
             - '127.0.0.1:${WP_PORT:-8640}:80'
+        environment: *wordpress-env
+        volumes: *wordpress-volumes
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'curl',
+                    '-fsS',
+                    '-o',
+                    '/dev/null',
+                    'http://localhost/wp-login.php',
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 30
+            start_period: 10s
+
+    # The site's system cron: due scheduled events (such as webhook retries) every 30 seconds.
+    cron:
+        image: wordpress:cli-php8.3
+        # The same user as Apache in the wordpress image, so files it writes stay writable by the site.
+        user: '33:33'
+        depends_on:
+            wordpress:
+                condition: service_healthy
         environment:
-            WORDPRESS_DB_HOST: db
-            WORDPRESS_DB_USER: wordpress
-            WORDPRESS_DB_PASSWORD: wordpress
-            WORDPRESS_DB_NAME: wordpress
+            <<: *wordpress-env
+            HOME: /tmp
+        volumes: *wordpress-volumes
+        entrypoint: ['sh', '/usr/local/bin/alder-finch-cron.sh']
+        configs:
+            - source: cron-script
+              target: /usr/local/bin/alder-finch-cron.sh
+
+    stub-ai:
+        image: node:24-alpine
+        user: node
+        command: ['node', '/app/server.mjs']
+        environment:
+            PORT: 8641
+            FIXTURES_DIR: /fixtures/claude
+            WEBHOOK_SECRET: *webhook-secret
+            RESPONSE_DELAY_MS: ${STUB_DELAY_MS:-1500}
+        ports:
+            - '127.0.0.1:${STUB_PORT:-8641}:8641'
+        volumes:
+            - ./docker/stub-ai:/app:ro
+            - ./wp-content/plugins/af-estimates/tests/fixtures:/fixtures:ro
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'wget',
+                    '-qO',
+                    '/dev/null',
+                    'http://127.0.0.1:8641/__health',
+                ]
+            interval: 3s
+            timeout: 3s
+            retries: 20
+
+    mailpit:
+        image: axllent/mailpit:v1.35
+        ports:
+            - '127.0.0.1:${MAIL_PORT:-8642}:8025'
+        healthcheck:
+            test: ['CMD', '/mailpit', 'readyz']
+            interval: 3s
+            timeout: 3s
+            retries: 20
+
+    # WP-CLI. `docker compose run --rm cli` installs WordPress (if needed) and seeds it, and is safe to run
+    # again; `docker compose run --rm -T cli wp …` runs any other command.
+    cli:
+        image: wordpress:cli-php8.3
+        profiles: ['setup']
+        user: '33:33'
+        depends_on:
+            wordpress:
+                condition: service_healthy
+        environment:
+            <<: *wordpress-env
+            HOME: /tmp
+            WP_URL: http://localhost:${WP_PORT:-8640}
+            WP_ADMIN_PASSWORD: alder-finch-local
+            AF_WEBHOOK_URL: http://stub-ai:8641/webhook/lead
+            AF_WEBHOOK_SECRET: *webhook-secret
         volumes:
             - wordpress:/var/www/html
+            - ./docker/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
             - ./wp-content/themes/alder-finch:/var/www/html/wp-content/themes/alder-finch
             - ./wp-content/plugins/af-estimates:/var/www/html/wp-content/plugins/af-estimates
+            - ./docker/seed:/seed:ro
+        command: ['sh', '/seed/seed.sh']
+
+configs:
+    cron-script:
+        file: ./docker/wordpress/cron.sh
 
 volumes:
     db:
