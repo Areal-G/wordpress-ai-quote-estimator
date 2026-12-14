@@ -1,0 +1,39 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "alder-finch/process-steps",
+	"version": "1.0.0",
+	"title": "Process steps",
+	"category": "design",
+	"icon": "editor-ol",
+	"description": "Numbered steps, or a timeline with a label such as \"Week 1\" beside each step.",
+	"keywords": ["steps", "timeline", "how it works"],
+	"textdomain": "alder-finch",
+	"attributes": {
+		"layout": {
+			"type": "string",
+			"enum": ["numbered", "timeline"],
+			"default": "numbered"
+		},
+		"steps": {
+			"type": "array",
+			"default": [],
+			"items": {
+				"type": "object",
+				"properties": {
+					"label": { "type": "string" },
+					"title": { "type": "string" },
+					"text": { "type": "string" }
+				}
+			}
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": ["wide"],
+		"spacing": { "margin": true }
+	},
+	"editorScript": "file:./index.js",
+	"style": "file:./style-index.css",
+	"render": "file:./render.php"
+}

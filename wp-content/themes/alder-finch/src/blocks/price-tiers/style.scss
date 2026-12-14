@@ -1,0 +1,91 @@
+.wp-block-alder-finch-price-tiers {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: var(--wp--preset--spacing--50);
+}
+
+.wp-block-alder-finch-price-tiers__tier {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--wp--preset--spacing--40);
+	padding: 28px;
+	border: 1px solid var(--wp--preset--color--line);
+	border-radius: var(--wp--custom--radius--card);
+	background: var(--wp--preset--color--surface);
+
+	&.is-featured {
+		border: 2px solid var(--wp--preset--color--spruce);
+		padding: 27px;
+	}
+}
+
+.wp-block-alder-finch-price-tiers__badge {
+	position: absolute;
+	top: -13px;
+	left: 24px;
+	margin: 0;
+	padding: 3px 10px;
+	border-radius: var(--wp--custom--radius--pill);
+	background: var(--wp--preset--color--spruce);
+	color: var(--wp--custom--color--white);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+}
+
+.wp-block-alder-finch-price-tiers__name {
+	margin: 0;
+	font-size: 24px;
+}
+
+.wp-block-alder-finch-price-tiers__price {
+	margin: 0;
+	color: var(--wp--preset--color--ink);
+	font-family: var(--wp--preset--font-family--heading);
+	font-size: clamp(28px, 2.4vw, 32px);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.1;
+}
+
+.wp-block-alder-finch-price-tiers__summary {
+	margin: 0;
+	color: var(--wp--custom--color--text-soft);
+	font-size: 15px;
+}
+
+.wp-block-alder-finch-price-tiers__features {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wp--preset--spacing--20);
+	margin: 0;
+	padding: 0;
+	font-size: 15px;
+	list-style: none;
+
+	li {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+	}
+
+	.af-icon {
+		flex: none;
+		margin-top: 4px;
+		color: var(--wp--preset--color--spruce);
+		stroke-width: 2.4;
+	}
+}
+
+.wp-block-alder-finch-price-tiers__duration {
+	margin: auto 0 0;
+	color: var(--wp--preset--color--muted);
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.wp-block-alder-finch-price-tiers__empty {
+	margin: 0;
+	color: var(--wp--preset--color--muted);
+}

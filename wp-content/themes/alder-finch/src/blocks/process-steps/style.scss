@@ -1,0 +1,67 @@
+.wp-block-alder-finch-process-steps__list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wp-block-alder-finch-process-steps__body {
+	margin: 0;
+
+	strong {
+		color: var(--wp--preset--color--ink);
+	}
+}
+
+// Numbered: round spruce numbers beside each step.
+.wp-block-alder-finch-process-steps--numbered {
+
+	.wp-block-alder-finch-process-steps__list {
+		gap: 20px;
+	}
+
+	.wp-block-alder-finch-process-steps__step {
+		display: flex;
+		gap: var(--wp--preset--spacing--40);
+	}
+
+	.wp-block-alder-finch-process-steps__number {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		background: var(--wp--preset--color--spruce-50);
+		color: var(--wp--preset--color--spruce);
+		font-family: var(--wp--preset--font-family--heading);
+		font-size: 18px;
+		font-weight: 600;
+	}
+
+	.wp-block-alder-finch-process-steps__body {
+		padding-top: 7px;
+	}
+}
+
+// Timeline: a label column (Week 0, Week 1…) and ruled rows.
+.wp-block-alder-finch-process-steps--timeline {
+
+	.wp-block-alder-finch-process-steps__step {
+		display: grid;
+		grid-template-columns: minmax(96px, 120px) 1fr;
+		gap: var(--wp--preset--spacing--40);
+		padding: 18px 0;
+		border-top: 1px solid var(--wp--preset--color--line);
+
+		&:last-child {
+			border-bottom: 1px solid var(--wp--preset--color--line);
+		}
+	}
+
+	.wp-block-alder-finch-process-steps__label {
+		color: var(--wp--preset--color--brass-ink);
+		font-weight: 600;
+	}
+}
