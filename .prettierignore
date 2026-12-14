@@ -9,3 +9,6 @@ playwright-report
 # Stylelint formats styles (WordPress config); Prettier would undo its blank lines
 *.scss
 *.css
+
+# Markup printed by render.php, kept exactly as WordPress prints it
+**/test/fixtures/*.html
