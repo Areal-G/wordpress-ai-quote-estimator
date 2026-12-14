@@ -263,8 +263,8 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 						<span>
 							<?php
 							printf(
-								/* translators: 1: how many months details are kept, 2: link to the privacy notice. */
 								esc_html(
+									/* translators: 1: how many months details are kept, 2: link to the privacy notice. */
 									_n(
 										'Send my description to our estimating assistant to draft the price range. It runs on Claude, an AI model by Anthropic. We keep your details for %1$s month. %2$s',
 										'Send my description to our estimating assistant to draft the price range. It runs on Claude, an AI model by Anthropic. We keep your details for %1$s months. %2$s',
