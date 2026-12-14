@@ -10,7 +10,7 @@
 		"build": "npm run build:theme && npm run build:plugin",
 		"build:theme": "wp-scripts build --webpack-src-dir=wp-content/themes/alder-finch/src --output-path=wp-content/themes/alder-finch/build --webpack-copy-php",
 		"build:plugin": "wp-scripts build --webpack-src-dir=wp-content/plugins/af-estimates/src --output-path=wp-content/plugins/af-estimates/build --webpack-copy-php",
-		"lint:js": "wp-scripts lint-js wp-content/themes/alder-finch/src wp-content/plugins/af-estimates/src docker/stub-ai tests/e2e playground --max-warnings=0",
+		"lint:js": "wp-scripts lint-js wp-content/themes/alder-finch/src wp-content/plugins/af-estimates/src docker/stub-ai tests/e2e tests/lighthouse playground --max-warnings=0",
 		"lint:css": "wp-scripts lint-style \"wp-content/**/src/**/*.scss\" \"wp-content/themes/alder-finch/assets/**/*.css\" --max-warnings=0",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
@@ -18,6 +18,7 @@
 		"test:stub": "node --test \"docker/stub-ai/test/*.test.mjs\"",
 		"test:playground": "node --test \"playground/test/*.test.mjs\"",
 		"test:e2e": "playwright test",
+		"test:lighthouse": "node tests/lighthouse/run.mjs",
 		"playground": "npx --yes @wp-playground/cli@3 server --port=8643 --blueprint=playground/blueprint-local.json --mount-dir wp-content/themes/alder-finch /wordpress/wp-content/themes/alder-finch --mount-dir wp-content/plugins/af-estimates /wordpress/wp-content/plugins/af-estimates --mount-dir docker/seed /wordpress/wp-content/alder-finch-demo/seed --mount-dir playground /wordpress/wp-content/alder-finch-demo/playground"
 	},
 	"devDependencies": {
@@ -29,6 +30,7 @@
 		"@wordpress/prettier-config": "^5.3.0",
 		"@wordpress/scripts": "^37.3.0",
 		"jsdom": "^26.1.0",
+		"lighthouse": "^13.8.0",
 		"prettier": "^3.10.3",
 		"vite": "^8.4.3",
 		"vitest": "^5.1.2"
