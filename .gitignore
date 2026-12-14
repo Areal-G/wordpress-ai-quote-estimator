@@ -5,3 +5,7 @@ vendor/
 /.cache/
 *.log
 .env
+
+# Built blocks: committed once at the end of a change, never by hand
+wp-content/themes/alder-finch/build/
+wp-content/plugins/af-estimates/build/
