@@ -339,13 +339,13 @@ function linesCard(estimate, { money, locale, headingLevel }, ids) {
 				text: money.compactRange(low, high),
 			})
 		);
+	// A lone "1" says nothing on a small screen; the visitor's note says more.
+	const listDetail = (item) =>
+		'each' === item.unit && 1 === item.quantity && item.note
+			? item.note
+			: formatQuantity(item.quantity, item.unit, locale);
 	const listRows = items.map((item) =>
-		listRow(
-			item.label,
-			formatQuantity(item.quantity, item.unit, locale),
-			item.low,
-			item.high
-		)
+		listRow(item.label, listDetail(item), item.low, item.high)
 	);
 	if (management) {
 		listRows.push(

@@ -124,11 +124,17 @@ export function initEstimateForm(
 		focusElement(card.querySelector('[tabindex="-1"]'));
 	};
 
-	const showErrors = (errors, summaryTitle) => {
+	// Without a summary title the field's own message is enough: the server
+	// asking for more detail is one question, not a list of problems.
+	const showErrors = (errors, summaryTitle = null) => {
 		setView('form');
 		checkedOnce = true;
 		showFieldErrors(form, errors);
-		showSummary(summary, form, errors, summaryTitle, headingLevel + 1);
+		if (summaryTitle) {
+			showSummary(summary, form, errors, summaryTitle, headingLevel + 1);
+		} else {
+			summary.hidden = true;
+		}
 		const first = FIELDS.find((field) => errors[field]);
 		if (first) {
 			controlFor(form, first).focus();
@@ -137,14 +143,16 @@ export function initEstimateForm(
 		}
 		const count = Object.keys(errors).length;
 		announce(
-			sprintf(
-				/* translators: %s: number of fields with a problem. */
-				__(
-					'Some details need another look: %s to fix.',
-					'af-estimates'
-				),
-				count
-			)
+			summaryTitle
+				? sprintf(
+						/* translators: %s: number of fields with a problem. */
+						__(
+							'Some details need another look: %s to fix.',
+							'af-estimates'
+						),
+						count
+					)
+				: Object.values(errors).join(' ')
 		);
 	};
 
@@ -207,14 +215,11 @@ export function initEstimateForm(
 			showEstimate(data, { focus: 'title' });
 		} else if (200 === status && 'needs_detail' === data?.status) {
 			const question = data.questions?.[0];
-			showErrors(
-				{
-					description: [question?.question, question?.why]
-						.filter(Boolean)
-						.join(' '),
-				},
-				defaultSummaryTitle()
-			);
+			showErrors({
+				description: [question?.question, question?.why]
+					.filter(Boolean)
+					.join(' '),
+			});
 		} else if (200 === status && 'price_by_hand' === data?.status) {
 			showByHand(data);
 		} else if (200 === status && 'not_a_job' === data?.status) {

@@ -130,7 +130,10 @@ $card-shadow: color-mix(in srgb, #{color(ink)} 35%, transparent);
 
 @container af-estimate (min-width: #{$wide}) {
 
+	// The aside spans both rows; its extra height goes to the body row, so a
+	// short body (working, a state card) does not push the header apart.
 	.af-estimate__layout {
+		grid-template-rows: auto 1fr;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		column-gap: 40px;
 	}
@@ -1019,6 +1022,8 @@ textarea.af-estimate__input {
 
 	.af-estimate__button {
 		flex: 1;
+		padding-inline: 12px;
+		white-space: nowrap;
 	}
 }
 

@@ -130,6 +130,11 @@ describe('the estimate result', () => {
 		const more = within(list).getByText('Show 6 more lines');
 		expect(more.closest('details').querySelectorAll('li')).toHaveLength(6);
 		expect(list).toHaveTextContent('$1.8–2.6K');
+		// Single items show the note instead of a lone "1".
+		const rows = list.querySelectorAll(':scope > ul > li');
+		expect(rows[0]).toHaveTextContent('Whole kitchen, floor protected');
+		expect(rows[1]).toHaveTextContent('22 lin ft');
+		expect(rows[5]).toHaveTextContent('From your note: move the fridge');
 		expect(
 			list.querySelector('.af-estimate__list-total')
 		).toHaveTextContent('Total, rounded$30.3–42.7K');

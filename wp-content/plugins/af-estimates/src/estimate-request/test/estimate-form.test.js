@@ -298,6 +298,10 @@ describe('answers other than an estimate', () => {
 		expect(errorFor(description)).toHaveTextContent(
 			"What's changing, and roughly how big is the room? Two sentences is plenty."
 		);
+		expect(document.querySelector('[data-af-summary]')).not.toBeVisible();
+		expect(document.querySelector('[data-af-live]')).toHaveTextContent(
+			'Two sentences is plenty.'
+		);
 	});
 
 	it('shows the server’s field messages for a 400', async () => {
