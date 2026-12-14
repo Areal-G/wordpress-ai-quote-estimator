@@ -25,5 +25,13 @@ export default defineConfig({
 		setupFiles: ['./tests/unit/setup.mjs'],
 		restoreMocks: true,
 		unstubGlobals: true,
+		// The editor packages ship ES modules that import CSS and JSON, which Node cannot load directly.
+		server: {
+			deps: {
+				inline: [
+					/@wordpress\/(blocks|block-editor|global-styles-engine)\//,
+				],
+			},
+		},
 	},
 });
