@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+# Runs Composer in the PHP tools container, for example `bin/composer lint`, `bin/composer analyse`,
+# `bin/composer test`. Only the tests need the database, so the other commands skip starting it.
+# `bin/composer down` stops the test database again.
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+compose_file="$root/docker/php/compose.yml"
+
+case "${1:-}" in
+	down)
+		exec docker compose -f "$compose_file" down --volumes
+		;;
+	test)
+		exec docker compose -f "$compose_file" run --rm php composer "$@"
+		;;
+	*)
+		exec docker compose -f "$compose_file" run --rm --no-deps php composer "$@"
+		;;
+esac

@@ -1,0 +1,81 @@
+<?xml version="1.0"?>
+<ruleset name="Alder and Finch">
+	<description>WordPress Coding Standards for the alder-finch theme and the af-estimates plugin.</description>
+
+	<!-- The whole of wp-content, so a missing theme or plugin folder (on a branch that has only one of them) is not an error. -->
+	<file>wp-content</file>
+
+	<exclude-pattern>*/build/*</exclude-pattern>
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/node_modules/*</exclude-pattern>
+	<exclude-pattern>*.js</exclude-pattern>
+	<exclude-pattern>*.css</exclude-pattern>
+	<exclude-pattern>*.scss</exclude-pattern>
+	<exclude-pattern>wp-content/plugins/af-estimates/tests/fixtures/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<arg name="parallel" value="8"/>
+	<arg value="ps"/>
+
+	<config name="minimum_wp_version" value="6.7"/>
+	<config name="testVersion" value="8.1-"/>
+
+	<rule ref="WordPress">
+		<!-- Doc comments use PHPStan types (list<string>, array{...}, imported shapes), which this sniff reads as wrong hints. PHPStan checks them instead. -->
+		<exclude name="Squiz.Commenting.FunctionComment.IncorrectTypeHint"/>
+	</rule>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="af-estimates"/>
+				<element value="alder-finch"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="AlderFinch"/>
+				<element value="af_estimates"/>
+				<element value="alder_finch"/>
+				<element value="AF_ESTIMATES"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- Classes follow PSR-4 (one class per file, file named after the class) so the plugin's small autoloader can find them. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>wp-content/plugins/af-estimates/includes/*</exclude-pattern>
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+
+	<!-- Tests: method names say what each test checks, tests call core hooks and read fixtures, and Test_Case.php holds its small exception class. -->
+	<rule ref="Squiz.Commenting.FunctionComment.Missing">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.Security.NonceVerification">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="Generic.Files.OneObjectStructurePerFile">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="Generic.CodeAnalysis.ForLoopWithTestFunctionCall">
+		<exclude-pattern>wp-content/plugins/af-estimates/tests/*</exclude-pattern>
+	</rule>
+</ruleset>

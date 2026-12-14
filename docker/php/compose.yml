@@ -1,0 +1,31 @@
+# Runs the PHP checks with no PHP on the host: `bin/composer lint`, `bin/composer analyse`, `bin/composer test`.
+name: af-php-tools
+
+services:
+    php:
+        build: .
+        volumes:
+            - ../..:/app
+        environment:
+            WP_TESTS_DB_HOST: db
+            WP_TESTS_DB_NAME: wordpress_tests
+            WP_TESTS_DB_USER: tests
+            WP_TESTS_DB_PASSWORD: tests
+        depends_on:
+            db:
+                condition: service_healthy
+
+    db:
+        image: mariadb:11.4
+        environment:
+            MARIADB_DATABASE: wordpress_tests
+            MARIADB_USER: tests
+            MARIADB_PASSWORD: tests
+            MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck:
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            interval: 3s
+            timeout: 5s
+            retries: 30
