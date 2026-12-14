@@ -1,0 +1,209 @@
+<?php
+/**
+ * Wires the plugin together.
+ *
+ * @package AlderFinch\Estimates
+ */
+
+declare( strict_types=1 );
+
+namespace AlderFinch\Estimates;
+
+use AlderFinch\Estimates\Admin\Admin;
+use AlderFinch\Estimates\Ai\Estimator;
+use AlderFinch\Estimates\Data\Event_Repository;
+use AlderFinch\Estimates\Data\Lead_Repository;
+use AlderFinch\Estimates\Http\Rest_Controller;
+use AlderFinch\Estimates\Http\Webhook_Dispatcher;
+use AlderFinch\Estimates\Pricing\Price_Book;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Builds the plugin's services and registers its hooks. Services that read the price book are built on each call,
+ * so a price book saved earlier in the same request is always the one used.
+ */
+final class Plugin {
+
+	/**
+	 * The one instance.
+	 *
+	 * @var Plugin|null
+	 */
+	private static ?Plugin $instance = null;
+
+	/**
+	 * The owner's settings.
+	 *
+	 * @var Settings|null
+	 */
+	private ?Settings $settings = null;
+
+	/**
+	 * The plugin, created on first use.
+	 */
+	public static function instance(): self {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+
+		return self::$instance;
+	}
+
+	/**
+	 * Runs on plugins_loaded: upgrades the tables when needed and registers the hooks.
+	 */
+	public static function boot(): void {
+		Installer::maybe_upgrade();
+		self::instance()->register_hooks();
+	}
+
+	/**
+	 * Registers every hook the plugin uses.
+	 */
+	public function register_hooks(): void {
+		add_action( 'init', array( $this, 'register_block' ) );
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+		add_action( Webhook_Dispatcher::HOOK, array( $this, 'run_webhook_attempt' ), 10, 2 );
+		add_action( Retention::HOOK, array( $this, 'run_retention_purge' ) );
+		add_filter( 'wp_privacy_personal_data_exporters', array( $this, 'register_privacy_exporter' ) );
+		add_filter( 'wp_privacy_personal_data_erasers', array( $this, 'register_privacy_eraser' ) );
+		add_action( 'admin_init', array( $this, 'add_privacy_policy_content' ) );
+
+		if ( is_admin() ) {
+			( new Admin( $this ) )->register();
+		}
+	}
+
+	/**
+	 * Registers the estimate request block when it has been built.
+	 */
+	public function register_block(): void {
+		$block_dir = PLUGIN_DIR . '/build/estimate-request';
+
+		if ( is_dir( $block_dir ) ) {
+			register_block_type( $block_dir );
+		}
+	}
+
+	/**
+	 * Registers the REST routes.
+	 */
+	public function register_routes(): void {
+		( new Rest_Controller( $this->submissions() ) )->register_routes();
+	}
+
+	/**
+	 * WP-Cron callback for one webhook attempt.
+	 *
+	 * @param int|string $lead_id Lead id.
+	 * @param int|string $attempt Attempt number.
+	 */
+	public function run_webhook_attempt( int|string $lead_id, int|string $attempt = 1 ): void {
+		$this->webhooks()->attempt( (int) $lead_id, max( 1, (int) $attempt ) );
+	}
+
+	/**
+	 * WP-Cron callback for the daily retention purge.
+	 */
+	public function run_retention_purge(): void {
+		( new Retention( $this->leads(), $this->settings() ) )->purge();
+	}
+
+	/**
+	 * Adds the personal data exporter.
+	 *
+	 * @param array<string, array<string, mixed>> $exporters Registered exporters.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public function register_privacy_exporter( array $exporters ): array {
+		return $this->privacy()->register_exporter( $exporters );
+	}
+
+	/**
+	 * Adds the personal data eraser.
+	 *
+	 * @param array<string, array<string, mixed>> $erasers Registered erasers.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public function register_privacy_eraser( array $erasers ): array {
+		return $this->privacy()->register_eraser( $erasers );
+	}
+
+	/**
+	 * Suggests the privacy policy section.
+	 */
+	public function add_privacy_policy_content(): void {
+		$this->privacy()->add_policy_content();
+	}
+
+	/**
+	 * The owner's settings.
+	 */
+	public function settings(): Settings {
+		if ( null === $this->settings ) {
+			$this->settings = new Settings( Secret_Box::from_site_salts() );
+		}
+
+		return $this->settings;
+	}
+
+	/**
+	 * The price book as currently saved.
+	 */
+	public function price_book(): Price_Book {
+		return Price_Book::load();
+	}
+
+	/**
+	 * Lead storage.
+	 */
+	public function leads(): Lead_Repository {
+		return new Lead_Repository();
+	}
+
+	/**
+	 * Lead history storage.
+	 */
+	public function events(): Event_Repository {
+		return new Event_Repository();
+	}
+
+	/**
+	 * Emails about leads.
+	 */
+	public function mailer(): Mailer {
+		return new Mailer( $this->settings(), $this->price_book(), $this->events() );
+	}
+
+	/**
+	 * The webhook dispatcher.
+	 */
+	public function webhooks(): Webhook_Dispatcher {
+		return new Webhook_Dispatcher( $this->settings(), $this->leads(), $this->events(), $this->price_book() );
+	}
+
+	/**
+	 * The estimate flow behind the REST routes.
+	 */
+	public function submissions(): Submissions {
+		$book = $this->price_book();
+
+		return new Submissions(
+			$this->settings(),
+			$book,
+			$this->leads(),
+			new Rate_Limiter(),
+			new Estimator( $this->settings(), $book ),
+			$this->webhooks(),
+			$this->mailer()
+		);
+	}
+
+	/**
+	 * Personal data tools.
+	 */
+	public function privacy(): Privacy {
+		return new Privacy( $this->leads(), $this->price_book(), $this->settings() );
+	}
+}
