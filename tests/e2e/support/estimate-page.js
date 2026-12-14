@@ -1,0 +1,157 @@
+/**
+ * Page object for the estimate request block on /get-an-estimate/: the form,
+ * its result and the states in between.
+ */
+import { expect } from '@playwright/test';
+
+import { isNewEstimateResponse } from './rest';
+
+export const ESTIMATE_PATH = '/get-an-estimate/';
+
+/**
+ * Chips can be radio inputs or toggle buttons; both read the same to a
+ * visitor, so the tests accept either.
+ *
+ * @param {import('@playwright/test').Locator} group Fieldset of choices.
+ * @param {string}                             name  Visible choice text.
+ * @return {import('@playwright/test').Locator} The choice, when it is selected.
+ */
+export function selectedChoice(group, name) {
+	return group
+		.getByRole('radio', { name, checked: true })
+		.or(group.getByRole('button', { name, pressed: true }));
+}
+
+/**
+ * @param {import('@playwright/test').Locator} group Fieldset of choices.
+ * @param {string}                             name  Visible choice text.
+ */
+export async function choose(group, name) {
+	await group.getByText(name, { exact: true }).click();
+}
+
+export class EstimatePage {
+	/** @param {import('@playwright/test').Page} page */
+	constructor(page) {
+		this.page = page;
+
+		this.projectTypes = page.getByRole('group', {
+			name: 'Type of project',
+		});
+		this.description = page.getByRole('textbox', {
+			name: 'Describe the job',
+		});
+		this.homeBuilt = page.getByRole('combobox', { name: 'Home built' });
+		this.start = page.getByRole('combobox', { name: 'Start', exact: true });
+		this.zip = page.getByRole('textbox', { name: 'ZIP code' });
+		this.finishes = page.getByRole('group', { name: 'Finishes' });
+		this.name = page.getByRole('textbox', { name: 'Your name' });
+		this.email = page.getByRole('textbox', { name: 'Email', exact: true });
+		this.phone = page.getByRole('textbox', { name: /^Phone/ });
+		this.consent = page.getByRole('checkbox', {
+			name: /Send my description to our estimating assistant/,
+		});
+		this.submit = page.getByRole('button', { name: 'Get my price range' });
+
+		this.working = page.getByText(/^Pricing your/);
+		this.resultHeading = page.getByRole('heading', {
+			name: /^Your \w+ estimate/,
+		});
+		this.guidePrice = page.getByRole('region', { name: /^Guide price/ });
+		this.itemsTable = page.getByRole('table', { name: "What's in it" });
+		this.itemRows = this.itemsTable
+			.getByRole('row')
+			.filter({ has: page.getByRole('cell') });
+		this.moreLines = page.getByRole('button', {
+			name: /^Show \d+ more lines?$/,
+		});
+		this.updateRange = page.getByRole('button', {
+			name: 'Update my range',
+		});
+		this.emailCopy = page.getByRole('button', {
+			name: 'Email me this estimate',
+		});
+		this.byHandHeading = page.getByRole('heading', {
+			name: "We'll price this by hand instead",
+		});
+		this.limitHeading = page.getByRole('heading', {
+			name: /^That's \d+ estimates? in an hour/,
+		});
+		this.lastEstimate = page.getByRole('button', {
+			name: 'See my last estimate',
+		});
+	}
+
+	async goto() {
+		await this.page.goto(ESTIMATE_PATH);
+	}
+
+	/**
+	 * @param {string} question Legend of the follow-up question.
+	 * @return {import('@playwright/test').Locator} Its fieldset.
+	 */
+	question(question) {
+		return this.page.getByRole('group', { name: question });
+	}
+
+	/**
+	 * @param {string|RegExp} text Text in the row, for example an item label.
+	 * @return {import('@playwright/test').Locator} That row of the estimate.
+	 */
+	itemRow(text) {
+		return this.itemRows.filter({ hasText: text });
+	}
+
+	/** Phones show the first lines only, behind a "Show more" button. */
+	async showAllLines() {
+		if (await this.moreLines.isVisible()) {
+			await this.moreLines.click();
+		}
+	}
+
+	/**
+	 * Fills every field the way a visitor would.
+	 *
+	 * @param {Record<string, string>} request From `kitchenRequest()`.
+	 */
+	async fill(request) {
+		await choose(this.projectTypes, request.projectType);
+		await this.description.fill(request.description);
+		await this.homeBuilt.selectOption({ label: request.homeBuilt });
+		await this.start.selectOption({ label: request.start });
+		await this.zip.fill(request.zip);
+		await choose(this.finishes, request.finish);
+		await this.name.fill(request.name);
+		await this.email.fill(request.email);
+		await this.phone.fill(request.phone);
+		await this.consent.check();
+	}
+
+	/**
+	 * Sends the form and waits for the API's answer.
+	 *
+	 * @return {Promise<import('@playwright/test').Response>} The answer.
+	 */
+	async send() {
+		const response = this.page.waitForResponse(isNewEstimateResponse);
+		await this.submit.click();
+		return response;
+	}
+
+	/**
+	 * Fills and sends a request that the stand-in prices as the galley
+	 * kitchen, and waits until the result is on screen.
+	 *
+	 * @param {Record<string, string>} request From `kitchenRequest()`.
+	 * @return {Promise<Record<string, unknown>>} The estimate the API returned.
+	 */
+	async getEstimate(request) {
+		await this.goto();
+		await this.fill(request);
+		const response = await this.send();
+		const estimate = await response.json();
+		expect(estimate.status).toBe('estimate');
+		await expect(this.resultHeading).toBeVisible();
+		return estimate;
+	}
+}
