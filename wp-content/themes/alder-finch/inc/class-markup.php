@@ -78,7 +78,7 @@ final class Markup {
 	public static function estimate_request( string $variant ): string {
 		$attributes = array( 'variant' => $variant );
 		if ( 'compact' === $variant ) {
-			$attributes['estimatePage'] = Business::ESTIMATE_PATH;
+			$attributes['estimatePageUrl'] = Business::ESTIMATE_PATH;
 		}
 
 		return self::block( 'af-estimates/estimate-request', $attributes );
