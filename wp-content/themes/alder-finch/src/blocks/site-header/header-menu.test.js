@@ -368,7 +368,7 @@ describe('phone menu', () => {
 });
 
 describe('compact bar after scrolling', () => {
-	function fakeObserver() {
+	function stubObserver() {
 		const instances = [];
 		class Observer {
 			constructor(callback, options) {
@@ -387,7 +387,7 @@ describe('compact bar after scrolling', () => {
 
 	it('marks the header as scrolled once the strip has left the screen', () => {
 		const header = document.querySelector('[data-af-header]');
-		const { Observer, instances } = fakeObserver();
+		const { Observer, instances } = stubObserver();
 
 		watchStrip(header, document.querySelector('[data-af-strip]'), Observer);
 
@@ -402,7 +402,7 @@ describe('compact bar after scrolling', () => {
 	});
 
 	it('counts a strip that ends exactly at the top edge as gone', () => {
-		const { Observer, instances } = fakeObserver();
+		const { Observer, instances } = stubObserver();
 
 		watchStrip(
 			document.querySelector('[data-af-header]'),
@@ -414,7 +414,7 @@ describe('compact bar after scrolling', () => {
 	});
 
 	it('stops watching when asked', () => {
-		const { Observer, instances } = fakeObserver();
+		const { Observer, instances } = stubObserver();
 
 		const stop = watchStrip(
 			document.querySelector('[data-af-header]'),
