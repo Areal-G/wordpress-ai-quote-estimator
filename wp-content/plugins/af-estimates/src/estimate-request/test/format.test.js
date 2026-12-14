@@ -5,6 +5,7 @@ import {
 	formatCount,
 	formatPercent,
 	formatQuantity,
+	formatReplyBy,
 	pageLocale,
 } from '../lib/format';
 import { KITCHEN_ESTIMATE } from './fixtures/answers';
@@ -69,5 +70,43 @@ describe('pageLocale', () => {
 		expect(pageLocale()).toBe('en-US');
 		document.documentElement.lang = 'not a locale!';
 		expect(pageLocale()).toBe('en-US');
+	});
+});
+
+describe('inlineRange', () => {
+	it('writes a range inside a sentence without spaces', () => {
+		const money = createMoney({ locale: 'en-US', currency: 'USD' });
+		expect(money.inlineRange(350, 600)).toBe('$350–$600');
+		expect(money.inlineRange(600, 600)).toBe('$600');
+	});
+});
+
+describe('formatReplyBy', () => {
+	// 9 a.m. on Monday 14 December 2026 in Tacoma (UTC-8).
+	const mondayMorning = Date.parse('2026-12-14T09:00:00-08:00');
+
+	it('says "noon tomorrow" for noon on the next day in the site zone', () => {
+		expect(
+			formatReplyBy('2026-12-15T12:00:00-08:00', mondayMorning, 'en-US')
+		).toBe('noon tomorrow');
+	});
+
+	it('names the day when it is further away', () => {
+		expect(
+			formatReplyBy('2026-12-16T12:00:00-08:00', mondayMorning, 'en-US')
+		).toBe('noon on Wednesday');
+	});
+
+	it('uses the site day, not the UTC day, late in the evening', () => {
+		const mondayNight = Date.parse('2026-12-14T22:30:00-08:00');
+		expect(
+			formatReplyBy('2026-12-15T12:00:00-08:00', mondayNight, 'en-US')
+		).toBe('noon tomorrow');
+	});
+
+	it('gives the time when it is not noon', () => {
+		expect(
+			formatReplyBy('2026-12-16T15:00:00-08:00', mondayMorning, 'en-US')
+		).toBe('3:00 PM on Wednesday');
 	});
 });

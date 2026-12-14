@@ -30,6 +30,7 @@ export function pageLocale(doc = document) {
  * @typedef {Object} MoneyFormatters
  * @property {(amount: number) => string}            format       "$30,300".
  * @property {(low: number, high: number) => string} range        "$30,300 – $42,700".
+ * @property {(low: number, high: number) => string} inlineRange  "$350–$600", for use inside a sentence.
  * @property {(amount: number) => string}            compact      "$18K".
  * @property {(low: number, high: number) => string} compactRange "$1.8–2.6K".
  */
@@ -65,6 +66,10 @@ export function createMoney({
 	return {
 		format: (amount) => whole.format(amount),
 		range: (low, high) => range(whole, low, high),
+		inlineRange: (low, high) =>
+			low === high
+				? whole.format(low)
+				: `${whole.format(low)}–${whole.format(high)}`,
 		compact: (amount) => short.format(amount),
 		compactRange: (low, high) => range(short, low, high),
 	};
@@ -129,6 +134,64 @@ export function formatClockTime(date) {
 		hour: 'numeric',
 		minute: '2-digit',
 	}).format(date);
+}
+
+/**
+ * When a person will reply to a request priced by hand, in the site's own
+ * time, since that is the time the promise is made in: "noon tomorrow",
+ * "noon on Wednesday", or "3:00 PM on Wednesday".
+ *
+ * @param {string} isoTime   ISO 8601 time with the site's UTC offset, as the API sends it.
+ * @param {number} [now]     Current time in milliseconds.
+ * @param {string} [locale]  BCP 47 locale tag for the weekday and time.
+ * @return {string} Phrase to follow "by".
+ */
+export function formatReplyBy(isoTime, now = Date.now(), locale = undefined) {
+	const match =
+		/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})$/.exec(
+			isoTime
+		);
+	if (!match) {
+		return formatDayAndTime(new Date(isoTime));
+	}
+
+	const [, year, month, day, hour, minute, zone] = match;
+	const offsetMinutes =
+		'Z' === zone
+			? 0
+			: (zone.startsWith('-') ? -1 : 1) *
+				(Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6)));
+	// Wall-clock times in the site's zone, held as UTC so no local zone interferes.
+	const reply = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute));
+	const siteNow = new Date(now + offsetMinutes * 60000);
+	const tomorrow = Date.UTC(
+		siteNow.getUTCFullYear(),
+		siteNow.getUTCMonth(),
+		siteNow.getUTCDate() + 1
+	);
+	const replyDay = Date.UTC(+year, +month - 1, +day);
+	const weekday = new Intl.DateTimeFormat(locale, {
+		weekday: 'long',
+		timeZone: 'UTC',
+	}).format(reply);
+
+	if (12 === +hour && 0 === +minute) {
+		return replyDay === tomorrow
+			? __('noon tomorrow', 'af-estimates')
+			: /* translators: %s: a day of the week, such as Wednesday. */
+				sprintf(__('noon on %s', 'af-estimates'), weekday);
+	}
+
+	return sprintf(
+		/* translators: 1: a clock time, such as 3:00 PM. 2: a day of the week. */
+		__('%1$s on %2$s', 'af-estimates'),
+		new Intl.DateTimeFormat(locale, {
+			hour: 'numeric',
+			minute: '2-digit',
+			timeZone: 'UTC',
+		}).format(reply),
+		weekday
+	);
 }
 
 /**
