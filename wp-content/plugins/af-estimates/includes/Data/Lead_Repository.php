@@ -195,6 +195,22 @@ final class Lead_Repository {
 	}
 
 	/**
+	 * Counts one more webhook attempt, but only if no one else has since the lead was read. Two cron runners can
+	 * pick up the same event at once; only the one that claims the attempt sends it.
+	 *
+	 * @param int $id   Lead id.
+	 * @param int $seen The attempt count the caller read.
+	 * @return bool Whether this caller claimed the attempt.
+	 */
+	public function claim_webhook_attempt( int $id, int $seen ): bool {
+		global $wpdb;
+
+		$table = Schema::leads_table();
+
+		return 1 === $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET webhook_attempts = webhook_attempts + 1, updated_at = %s WHERE id = %d AND webhook_attempts = %d", gmdate( 'Y-m-d H:i:s' ), $id, $seen ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; one atomic compare-and-set.
+	}
+
+	/**
 	 * Deletes leads and their history.
 	 *
 	 * @param list<int> $ids Lead ids.

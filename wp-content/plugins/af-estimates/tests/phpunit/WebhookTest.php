@@ -201,6 +201,16 @@ final class WebhookTest extends Test_Case {
 		$this->assertCount( 0, $this->webhook_calls );
 	}
 
+	public function test_only_one_runner_can_claim_an_attempt(): void {
+		$lead  = $this->make_lead( array( 'webhook_status' => 'pending' ) );
+		$leads = new Lead_Repository();
+
+		// Two cron runners that both read the lead with no attempts yet.
+		$this->assertTrue( $leads->claim_webhook_attempt( $lead['id'], 0 ) );
+		$this->assertFalse( $leads->claim_webhook_attempt( $lead['id'], 0 ) );
+		$this->assertSame( 1, $this->lead( $lead['id'] )['webhook_attempts'] );
+	}
+
 	public function test_without_a_url_the_lead_is_not_sent(): void {
 		update_option( Settings::OPTION, array_merge( (array) get_option( Settings::OPTION ), array( 'webhook_url' => '' ) ) );
 		$lead = $this->make_lead( array( 'webhook_status' => 'pending' ) );

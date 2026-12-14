@@ -137,7 +137,8 @@ final class Webhook_Dispatcher {
 	 *
 	 * @param int $lead_id Lead id.
 	 * @param int $attempt Attempt number, 1 for the first send.
-	 * @return Result|null Null when the lead does not exist, was already delivered, or no webhook URL is set.
+	 * @return Result|null Null when the lead does not exist, was already delivered, no webhook URL is set, or another
+	 *                     cron runner took this attempt.
 	 */
 	public function attempt( int $lead_id, int $attempt ): ?array {
 		$lead = $this->leads->find( $lead_id );
@@ -150,6 +151,11 @@ final class Webhook_Dispatcher {
 
 		if ( '' === $url ) {
 			$this->leads->update( $lead_id, array( 'webhook_status' => 'not_sent' ) );
+			return null;
+		}
+
+		// Another runner is already sending this attempt.
+		if ( ! $this->leads->claim_webhook_attempt( $lead_id, $lead['webhook_attempts'] ) ) {
 			return null;
 		}
 
@@ -184,13 +190,7 @@ final class Webhook_Dispatcher {
 			)
 		);
 
-		$this->leads->update(
-			$lead_id,
-			array(
-				'webhook_status'   => $status,
-				'webhook_attempts' => $lead['webhook_attempts'] + 1,
-			)
-		);
+		$this->leads->update( $lead_id, array( 'webhook_status' => $status ) );
 
 		return $result;
 	}
