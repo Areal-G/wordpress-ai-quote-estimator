@@ -100,8 +100,9 @@ final class Block_Render_Test extends TestCase {
 		$this->assertStringNotContainsString( 'No answer', $html );
 
 		$this->assertSame( 1, preg_match( '#<script type="application/ld\+json">(.*?)</script>#s', $html, $match ) );
-		$this->assertStringNotContainsString( '</script', $match[1] );
-		$data = json_decode( $match[1], true );
+		$json = $match[1] ?? '';
+		$this->assertStringNotContainsString( '</script', $json );
+		$data = json_decode( $json, true );
 		$this->assertSame( 'Kitchens & baths ?', $data['mainEntity'][0]['name'] );
 		$this->assertSame( 'Yes, see.', $data['mainEntity'][0]['acceptedAnswer']['text'] );
 	}

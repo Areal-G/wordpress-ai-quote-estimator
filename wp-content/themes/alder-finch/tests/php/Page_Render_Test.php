@@ -175,7 +175,7 @@ final class Page_Render_Test extends Page_Case {
 		( new Structured_Data() )->print_graph();
 		$printed = (string) ob_get_clean();
 		$this->assertSame( 1, preg_match( '#<script type="application/ld\+json">(.*)</script>#s', $printed, $match ) );
-		$this->assertIsArray( json_decode( $match[1], true ) );
+		$this->assertIsArray( json_decode( $match[1] ?? '', true ) );
 	}
 
 	/**

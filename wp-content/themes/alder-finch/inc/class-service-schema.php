@@ -60,7 +60,7 @@ final class Service_Schema {
 	/**
 	 * The attributes of every price-tiers block in a tree of parsed blocks, in page order.
 	 *
-	 * @param array<int, array<string, mixed>> $blocks Parsed blocks.
+	 * @param array<array<string, mixed>> $blocks Parsed blocks.
 	 * @return list<array<string, mixed>>
 	 */
 	public static function find_tier_blocks( array $blocks ): array {

@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  *     typical_high: int|null,
  *     typical_time: string,
  *     time: string,
- *     tiers: list<Tier>
+ *     tiers: non-empty-list<Tier>
  * }
  */
 final class Services {
@@ -37,7 +37,7 @@ final class Services {
 	/**
 	 * Every service, in menu order.
 	 *
-	 * @return list<Service>
+	 * @return non-empty-list<Service>
 	 */
 	public static function all(): array {
 		return array(

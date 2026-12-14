@@ -28,7 +28,7 @@ final class Content_Blocks {
 	 * Parses content and replaces every registered pattern block with the pattern's blocks.
 	 *
 	 * @param string $content Post content.
-	 * @return array<int, array<string, mixed>>
+	 * @return list<array<string, mixed>>
 	 */
 	public static function parse( string $content ): array {
 		return self::expand( parse_blocks( $content ), 0 );
@@ -37,9 +37,9 @@ final class Content_Blocks {
 	/**
 	 * Replaces pattern blocks in a tree.
 	 *
-	 * @param array<int, array<string, mixed>> $blocks Parsed blocks.
-	 * @param int                              $depth  Current pattern depth.
-	 * @return array<int, array<string, mixed>>
+	 * @param array<array<string, mixed>> $blocks Parsed blocks.
+	 * @param int                         $depth  Current pattern depth.
+	 * @return list<array<string, mixed>>
 	 */
 	private static function expand( array $blocks, int $depth ): array {
 		$expanded = array();
@@ -65,7 +65,7 @@ final class Content_Blocks {
 	 * The parsed blocks of a registered pattern, or none.
 	 *
 	 * @param mixed $slug Pattern slug from the block attributes.
-	 * @return array<int, array<string, mixed>>
+	 * @return array<array<string, mixed>>
 	 */
 	private static function pattern_blocks( mixed $slug ): array {
 		if ( ! is_string( $slug ) ) {
