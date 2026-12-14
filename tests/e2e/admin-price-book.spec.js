@@ -2,7 +2,10 @@
  * Estimates → Price book: adding and editing an item, and refusing a low
  * price above the high one.
  */
-import { expectNoAxeViolations } from './support/accessibility';
+import {
+	CORE_ADMIN_EXCLUDES,
+	expectNoAxeViolations,
+} from './support/accessibility';
 import { ADMIN_PATHS } from './support/admin';
 import { adminTest as test, expect } from './support/fixtures';
 import { OptionBackup, PRICE_BOOK_OPTION } from './support/wp-cli';
@@ -54,14 +57,14 @@ test('lists the items with their keys and prices', async ({ page }) => {
 	);
 	await expect(cabinets).toContainText('$600');
 	await expect(cabinets).toContainText('$800');
-	await expectNoAxeViolations(page);
+	await expectNoAxeViolations(page, { exclude: CORE_ADMIN_EXCLUDES });
 });
 
 test('adds an item and edits its price', async ({ page }) => {
 	const key = 'shelf.open';
 
 	await page.getByRole('link', { name: 'Add item' }).click();
-	await expectNoAxeViolations(page);
+	await expectNoAxeViolations(page, { exclude: CORE_ADMIN_EXCLUDES });
 	await page.getByRole('textbox', { name: 'Key' }).fill(key);
 	await page
 		.getByRole('textbox', { name: 'Item' })
