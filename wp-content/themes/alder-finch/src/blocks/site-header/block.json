@@ -1,0 +1,28 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "alder-finch/site-header",
+	"version": "1.0.0",
+	"title": "Site header",
+	"category": "theme",
+	"icon": "menu",
+	"description": "The site's header: contact strip, logo, main menu with the Services panel, and the estimate button. The focused version shows only the logo and the phone number.",
+	"keywords": ["header", "menu", "navigation"],
+	"textdomain": "alder-finch",
+	"attributes": {
+		"variant": {
+			"type": "string",
+			"enum": ["full", "focused"],
+			"default": "full"
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"reusable": false
+	},
+	"editorScript": "file:./index.js",
+	"viewScript": "file:./view.js",
+	"style": "file:./style-index.css",
+	"render": "file:./render.php"
+}
