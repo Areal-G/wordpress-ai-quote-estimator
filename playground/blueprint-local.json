@@ -1,0 +1,36 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"meta": {
+		"title": "Alder & Finch Renovation (this checkout)",
+		"description": "The live demo's blueprint for the theme, plugin, seed and demo files mounted from this checkout: npm run playground.",
+		"author": "Areal-G"
+	},
+	"landingPage": "/",
+	"preferredVersions": {
+		"php": "8.3",
+		"wp": "7.2"
+	},
+	"constants": {
+		"AF_ESTIMATES_API_KEY": "answered-by-the-demo"
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "activateTheme",
+			"themeFolderName": "alder-finch"
+		},
+		{
+			"step": "activatePlugin",
+			"pluginPath": "af-estimates/af-estimates.php"
+		},
+		{
+			"step": "writeFile",
+			"path": "/wordpress/wp-content/mu-plugins/alder-finch-demo.php",
+			"data": "<?php\nrequire WP_CONTENT_DIR . '/alder-finch-demo/playground/demo-answers.php';\n\n// Visitors see the site as a customer does; wp-admin keeps its own bar.\nadd_filter( 'show_admin_bar', '__return_false' );\n"
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire '/wordpress/wp-load.php';\nrequire WP_CONTENT_DIR . '/alder-finch-demo/playground/seed-demo.php';\n"
+		}
+	]
+}

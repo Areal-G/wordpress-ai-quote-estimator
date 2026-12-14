@@ -1,0 +1,79 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"meta": {
+		"title": "Alder & Finch Renovation",
+		"description": "A renovation company's site with AI-assisted estimates: describe a job and get a price range from the company's own price book.",
+		"author": "Areal-G",
+		"categories": ["Theme", "Plugin"]
+	},
+	"landingPage": "/",
+	"preferredVersions": {
+		"php": "8.3",
+		"wp": "7.2"
+	},
+	"constants": {
+		"AF_ESTIMATES_API_KEY": "answered-by-the-demo"
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "installTheme",
+			"themeData": {
+				"resource": "git:directory",
+				"url": "https://github.com/Areal-G/wordpress-ai-quote-estimator",
+				"ref": "main",
+				"refType": "branch",
+				"path": "wp-content/themes/alder-finch"
+			},
+			"options": {
+				"activate": true,
+				"targetFolderName": "alder-finch"
+			}
+		},
+		{
+			"step": "installPlugin",
+			"pluginData": {
+				"resource": "git:directory",
+				"url": "https://github.com/Areal-G/wordpress-ai-quote-estimator",
+				"ref": "main",
+				"refType": "branch",
+				"path": "wp-content/plugins/af-estimates"
+			},
+			"options": {
+				"activate": true,
+				"targetFolderName": "af-estimates"
+			}
+		},
+		{
+			"step": "writeFiles",
+			"writeToPath": "/wordpress/wp-content/alder-finch-demo/seed",
+			"filesTree": {
+				"resource": "git:directory",
+				"url": "https://github.com/Areal-G/wordpress-ai-quote-estimator",
+				"ref": "main",
+				"refType": "branch",
+				"path": "docker/seed"
+			}
+		},
+		{
+			"step": "writeFiles",
+			"writeToPath": "/wordpress/wp-content/alder-finch-demo/playground",
+			"filesTree": {
+				"resource": "git:directory",
+				"url": "https://github.com/Areal-G/wordpress-ai-quote-estimator",
+				"ref": "main",
+				"refType": "branch",
+				"path": "playground"
+			}
+		},
+		{
+			"step": "writeFile",
+			"path": "/wordpress/wp-content/mu-plugins/alder-finch-demo.php",
+			"data": "<?php\nrequire WP_CONTENT_DIR . '/alder-finch-demo/playground/demo-answers.php';\n\n// Visitors see the site as a customer does; wp-admin keeps its own bar.\nadd_filter( 'show_admin_bar', '__return_false' );\n"
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\nrequire '/wordpress/wp-load.php';\nrequire WP_CONTENT_DIR . '/alder-finch-demo/playground/seed-demo.php';\n"
+		}
+	]
+}
