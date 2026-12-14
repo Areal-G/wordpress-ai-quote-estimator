@@ -7,6 +7,7 @@
 		"php": ">=8.1"
 	},
 	"require-dev": {
+		"php-stubs/wp-cli-stubs": "^2.12",
 		"phpcompatibility/phpcompatibility-wp": "^2.1",
 		"phpstan/extension-installer": "^1.4",
 		"phpstan/phpstan": "^2.1",
@@ -38,6 +39,6 @@
 		"lint": "Check PHP against the WordPress Coding Standards and PHP 8.1+ compatibility.",
 		"lint:fix": "Fix what PHPCS can fix by itself.",
 		"analyse": "Run PHPStan at level 8 with the WordPress extension.",
-		"test": "Run the plugin's PHPUnit tests with the WordPress test suite."
+		"test": "Run the plugin's and the theme's PHPUnit tests with the WordPress test suite."
 	}
 }
