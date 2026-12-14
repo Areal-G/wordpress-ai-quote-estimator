@@ -10,10 +10,11 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 /*
- * The command that runs `wp` inside the stack. Override it with AF_WP_CLI,
- * for example "docker compose exec -T wordpress wp --allow-root".
+ * The command that runs `wp` inside the stack: the running cron container,
+ * which has WP-CLI and the site's files, so no container starts per call.
+ * Override it with AF_WP_CLI, for example "docker compose run --rm -T cli wp".
  */
-const WP_CLI = (process.env.AF_WP_CLI || 'docker compose run --rm -T cli wp')
+const WP_CLI = (process.env.AF_WP_CLI || 'docker compose exec -T cron wp')
 	.trim()
 	.split(/\s+/);
 
@@ -95,7 +96,15 @@ export async function clearEstimateLimits() {
 	await wp('transient', 'delete', '--all');
 }
 
-/** Runs the scheduled webhook retries now instead of in a few minutes. */
+/**
+ * Sends the webhooks that are due now. A new lead's first send is scheduled
+ * for the moment it is saved; the cron container would send it within 30 s.
+ */
+export async function sendDueWebhooks() {
+	await wp('cron', 'event', 'run', WEBHOOK_RETRY_HOOK, '--due-now');
+}
+
+/** Runs every scheduled webhook send, including retries due in minutes. */
 export async function runWebhookRetries() {
 	await wp('cron', 'event', 'run', WEBHOOK_RETRY_HOOK);
 }

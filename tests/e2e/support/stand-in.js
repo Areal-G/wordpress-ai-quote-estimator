@@ -60,6 +60,20 @@ export class StandIn {
 		return calls.filter((call) => call.path !== MESSAGES_PATH);
 	}
 
+	/**
+	 * The cron container may send an earlier test's lead at any moment, so
+	 * tests look only at the sends of their own lead.
+	 *
+	 * @param {string} reference Estimate reference, or AF-TEST for a test lead.
+	 * @return {Promise<RecordedCall[]>} Webhook sends of that lead.
+	 */
+	async webhookSendsOf(reference) {
+		const calls = await this.webhookCalls();
+		return calls.filter(
+			(call) => JSON.parse(call.body).estimate_id === reference
+		);
+	}
+
 	async #post(path, data) {
 		const response = await this.request.post(`${STAND_IN_URL}${path}`, {
 			data,

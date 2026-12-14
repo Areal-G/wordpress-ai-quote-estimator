@@ -16,20 +16,9 @@ import {
 	clearEstimateLimits,
 	getSetting,
 	runWebhookRetries,
+	sendDueWebhooks,
 	submitEstimate,
 } from './support/wp-cli';
-
-/**
- * @param {import('./support/stand-in').StandIn} standIn
- * @param {string}                               reference Estimate reference.
- * @return {Promise<import('./support/stand-in').RecordedCall[]>} Sends of that lead.
- */
-async function sendsOf(standIn, reference) {
-	const calls = await standIn.webhookCalls();
-	return calls.filter(
-		(call) => JSON.parse(call.body).estimate_id === reference
-	);
-}
 
 test.beforeEach(async () => {
 	await clearEstimateLimits();
@@ -41,11 +30,10 @@ test('an estimate reaches the intake as a signed n8n lead', async ({
 }) => {
 	const request = kitchenRequest();
 	const estimate = await estimatePage.getEstimate(request);
+	await sendDueWebhooks();
 
-	await expect
-		.poll(async () => (await sendsOf(standIn, estimate.reference)).length)
-		.toBe(1);
-	const [send] = await sendsOf(standIn, estimate.reference);
+	const [send, ...others] = await standIn.webhookSendsOf(estimate.reference);
+	expect(others).toEqual([]);
 	const secret = await getSetting('webhook_secret');
 	const signature = createHmac('sha256', secret)
 		.update(send.body)
@@ -80,9 +68,8 @@ adminTest(
 		await standIn.setMode({ webhook: 'fail' });
 		const params = kitchenApiParams();
 		const lead = await submitEstimate(params);
-		await expect
-			.poll(async () => (await sendsOf(standIn, lead.reference)).length)
-			.toBe(1);
+		await sendDueWebhooks();
+		expect(await standIn.webhookSendsOf(lead.reference)).toHaveLength(1);
 
 		const leadPage = new LeadPage(page);
 		await new LeadsPage(page).open(lead.reference, params.name);
@@ -93,9 +80,7 @@ adminTest(
 		await standIn.setMode({ webhook: 'ok' });
 		await runWebhookRetries();
 
-		await expect
-			.poll(async () => (await sendsOf(standIn, lead.reference)).length)
-			.toBe(2);
+		expect(await standIn.webhookSendsOf(lead.reference)).toHaveLength(2);
 		await page.reload();
 		await expect(leadPage.webhookAttempts).toHaveCount(2);
 		await expect(page.getByText(/^Delivered/)).toBeVisible();
