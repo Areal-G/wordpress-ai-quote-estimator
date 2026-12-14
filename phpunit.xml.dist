@@ -15,10 +15,14 @@
 		<testsuite name="af-estimates">
 			<directory suffix="Test.php">wp-content/plugins/af-estimates/tests/phpunit</directory>
 		</testsuite>
+		<testsuite name="alder-finch">
+			<directory suffix="Test.php">wp-content/themes/alder-finch/tests/php</directory>
+		</testsuite>
 	</testsuites>
 	<coverage>
 		<include>
 			<directory suffix=".php">wp-content/plugins/af-estimates/includes</directory>
+			<directory suffix=".php">wp-content/themes/alder-finch/inc</directory>
 		</include>
 	</coverage>
 </phpunit>

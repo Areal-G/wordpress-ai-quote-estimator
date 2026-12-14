@@ -12,7 +12,6 @@ declare( strict_types=1 );
 namespace AlderFinch\Theme\Tests;
 
 use AlderFinch\Theme\Money;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -41,8 +40,9 @@ final class Money_Test extends TestCase {
 	 *
 	 * @param int    $dollars  Whole dollars.
 	 * @param string $expected Formatted amount.
+	 *
+	 * @dataProvider short_amounts
 	 */
-	#[DataProvider( 'short_amounts' )]
 	public function test_short( int $dollars, string $expected ): void {
 		$this->assertSame( $expected, Money::short( $dollars ) );
 	}
