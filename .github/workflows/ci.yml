@@ -61,6 +61,15 @@ jobs:
         steps:
             - uses: actions/checkout@v5
 
+            # The theme's PHPUnit tests render its blocks, which WordPress registers from build/.
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - run: npm ci
+            - run: npm run build:theme
+
             - uses: shivammathur/setup-php@v2
               with:
                   php-version: '8.3'
