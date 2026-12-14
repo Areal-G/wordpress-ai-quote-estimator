@@ -1,0 +1,387 @@
+{
+	"currency": "USD",
+	"management_percent": 12,
+	"round_to": 100,
+	"project_types": {
+		"kitchen": {
+			"label": "Kitchen",
+			"tiers": [
+				["Refresh", 18000, 30000],
+				["Remodel", 38000, 65000],
+				["Full rebuild", 65000, 110000]
+			]
+		},
+		"bathroom": {
+			"label": "Bathroom",
+			"tiers": [
+				["Refresh", 16000, 22000],
+				["Remodel", 22000, 32000],
+				["Full rebuild", 32000, 42000]
+			]
+		},
+		"basement": {
+			"label": "Basement",
+			"tiers": [
+				["Finish", 35000, 55000],
+				["Finish with bathroom", 55000, 75000],
+				["Suite", 75000, 95000]
+			]
+		},
+		"several": {
+			"label": "Several rooms",
+			"tiers": [
+				["Two rooms", 90000, 140000],
+				["Floor", 140000, 200000],
+				["Whole home", 200000, 260000]
+			]
+		},
+		"other": {
+			"label": "Something else",
+			"tiers": []
+		}
+	},
+	"items": [
+		{
+			"key": "demo.kitchen",
+			"label": "Strip-out and disposal, kitchen",
+			"unit": "each",
+			"low": 1800,
+			"high": 2600,
+			"used_for": ["kitchen"],
+			"max_quantity": 1
+		},
+		{
+			"key": "demo.bath",
+			"label": "Strip-out and disposal, bathroom",
+			"unit": "each",
+			"low": 1200,
+			"high": 1900,
+			"used_for": ["bathroom"],
+			"max_quantity": 2
+		},
+		{
+			"key": "demo.room",
+			"label": "Strip-out and disposal, other room",
+			"unit": "each",
+			"low": 900,
+			"high": 1500,
+			"used_for": ["basement", "several", "other"],
+			"max_quantity": 4
+		},
+		{
+			"key": "cab.stock",
+			"label": "Stock cabinets, supplied and fitted",
+			"unit": "lin_ft",
+			"low": 300,
+			"high": 450,
+			"used_for": ["kitchen", "basement"],
+			"max_quantity": 60
+		},
+		{
+			"key": "cab.semi",
+			"label": "Semi-custom cabinets, supplied and fitted",
+			"unit": "lin_ft",
+			"low": 600,
+			"high": 800,
+			"used_for": ["kitchen"],
+			"max_quantity": 60
+		},
+		{
+			"key": "cab.custom",
+			"label": "Custom cabinets, supplied and fitted",
+			"unit": "lin_ft",
+			"low": 900,
+			"high": 1300,
+			"used_for": ["kitchen"],
+			"max_quantity": 60
+		},
+		{
+			"key": "ctr.laminate",
+			"label": "Laminate counters",
+			"unit": "sq_ft",
+			"low": 40,
+			"high": 60,
+			"used_for": ["kitchen", "basement"],
+			"max_quantity": 120
+		},
+		{
+			"key": "ctr.quartz",
+			"label": "Quartz counters with sink cut-out",
+			"unit": "sq_ft",
+			"low": 100,
+			"high": 140,
+			"used_for": ["kitchen", "bathroom"],
+			"max_quantity": 120
+		},
+		{
+			"key": "ctr.stone",
+			"label": "Natural stone counters",
+			"unit": "sq_ft",
+			"low": 150,
+			"high": 220,
+			"used_for": ["kitchen", "bathroom"],
+			"max_quantity": 120
+		},
+		{
+			"key": "tile.wall",
+			"label": "Wall tile, set and grouted",
+			"unit": "sq_ft",
+			"low": 35,
+			"high": 55,
+			"used_for": ["kitchen", "bathroom"],
+			"max_quantity": 400
+		},
+		{
+			"key": "tile.floor",
+			"label": "Floor tile, set and grouted",
+			"unit": "sq_ft",
+			"low": 22,
+			"high": 35,
+			"used_for": ["kitchen", "bathroom", "basement"],
+			"max_quantity": 600
+		},
+		{
+			"key": "floor.lvp",
+			"label": "Luxury vinyl plank floor",
+			"unit": "sq_ft",
+			"low": 9,
+			"high": 14,
+			"used_for": ["kitchen", "basement", "several", "other"],
+			"max_quantity": 1500
+		},
+		{
+			"key": "floor.hardwood",
+			"label": "Hardwood floor, supplied and finished",
+			"unit": "sq_ft",
+			"low": 14,
+			"high": 22,
+			"used_for": ["kitchen", "several", "other"],
+			"max_quantity": 1500
+		},
+		{
+			"key": "floor.heated",
+			"label": "Electric floor heating mat",
+			"unit": "sq_ft",
+			"low": 25,
+			"high": 40,
+			"used_for": ["bathroom"],
+			"max_quantity": 150
+		},
+		{
+			"key": "shower.walkin",
+			"label": "Walk-in shower, waterproofed, glass panel",
+			"unit": "each",
+			"low": 7800,
+			"high": 12500,
+			"used_for": ["bathroom"],
+			"max_quantity": 2
+		},
+		{
+			"key": "tub.replace",
+			"label": "Bathtub, supplied and fitted",
+			"unit": "each",
+			"low": 2400,
+			"high": 4200,
+			"used_for": ["bathroom"],
+			"max_quantity": 2
+		},
+		{
+			"key": "vanity.single",
+			"label": "Single vanity with top and faucet",
+			"unit": "each",
+			"low": 1400,
+			"high": 2600,
+			"used_for": ["bathroom"],
+			"max_quantity": 3
+		},
+		{
+			"key": "vanity.double",
+			"label": "Double vanity with top and faucets",
+			"unit": "each",
+			"low": 2800,
+			"high": 4800,
+			"used_for": ["bathroom"],
+			"max_quantity": 2
+		},
+		{
+			"key": "toilet.replace",
+			"label": "Toilet, supplied and fitted",
+			"unit": "each",
+			"low": 550,
+			"high": 900,
+			"used_for": ["bathroom", "basement"],
+			"max_quantity": 4
+		},
+		{
+			"key": "fan.bath",
+			"label": "Bathroom fan, ducted outside",
+			"unit": "each",
+			"low": 450,
+			"high": 750,
+			"used_for": ["bathroom", "basement"],
+			"max_quantity": 4
+		},
+		{
+			"key": "plumb.reconnect",
+			"label": "Sink, dishwasher and gas reconnection",
+			"unit": "each",
+			"low": 900,
+			"high": 1400,
+			"used_for": ["kitchen"],
+			"max_quantity": 2
+		},
+		{
+			"key": "plumb.rough",
+			"label": "New plumbing rough-in",
+			"unit": "each",
+			"low": 2200,
+			"high": 3600,
+			"used_for": ["kitchen", "bathroom", "basement"],
+			"max_quantity": 4
+		},
+		{
+			"key": "elec.circuit",
+			"label": "New circuit and outlet",
+			"unit": "each",
+			"low": 650,
+			"high": 1100,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 8
+		},
+		{
+			"key": "elec.panel",
+			"label": "Electrical panel upgrade",
+			"unit": "each",
+			"low": 2800,
+			"high": 4500,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 1
+		},
+		{
+			"key": "light.recessed",
+			"label": "Recessed light, wired and fitted",
+			"unit": "each",
+			"low": 350,
+			"high": 500,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 30
+		},
+		{
+			"key": "drywall.repair",
+			"label": "Drywall repair and paint prep",
+			"unit": "each",
+			"low": 1400,
+			"high": 2100,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 6
+		},
+		{
+			"key": "drywall.new",
+			"label": "New drywall, taped and finished",
+			"unit": "sq_ft",
+			"low": 4,
+			"high": 7,
+			"used_for": ["basement", "several", "other"],
+			"max_quantity": 4000
+		},
+		{
+			"key": "paint.room",
+			"label": "Paint walls and ceiling, one room",
+			"unit": "each",
+			"low": 900,
+			"high": 1500,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 12
+		},
+		{
+			"key": "frame.wall",
+			"label": "New stud wall, framed",
+			"unit": "lin_ft",
+			"low": 90,
+			"high": 150,
+			"used_for": ["basement", "several", "other"],
+			"max_quantity": 200
+		},
+		{
+			"key": "wall.remove",
+			"label": "Remove a load-bearing wall with beam",
+			"unit": "each",
+			"low": 9500,
+			"high": 16000,
+			"used_for": ["kitchen", "several", "other"],
+			"max_quantity": 3
+		},
+		{
+			"key": "window.replace",
+			"label": "Window replacement",
+			"unit": "each",
+			"low": 900,
+			"high": 1600,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 15
+		},
+		{
+			"key": "egress.window",
+			"label": "Egress window with well",
+			"unit": "each",
+			"low": 4500,
+			"high": 7500,
+			"used_for": ["basement"],
+			"max_quantity": 2
+		},
+		{
+			"key": "insulation.wall",
+			"label": "Wall insulation",
+			"unit": "sq_ft",
+			"low": 2,
+			"high": 4,
+			"used_for": ["basement", "several", "other"],
+			"max_quantity": 4000
+		},
+		{
+			"key": "hvac.extend",
+			"label": "Extend heating and ducting",
+			"unit": "each",
+			"low": 1800,
+			"high": 3200,
+			"used_for": ["basement", "several", "other"],
+			"max_quantity": 4
+		},
+		{
+			"key": "appliance.install",
+			"label": "Appliance installation",
+			"unit": "each",
+			"low": 450,
+			"high": 700,
+			"used_for": ["kitchen"],
+			"max_quantity": 2
+		},
+		{
+			"key": "permit.std",
+			"label": "Permits and inspections",
+			"unit": "each",
+			"low": 650,
+			"high": 950,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 1
+		},
+		{
+			"key": "permit.major",
+			"label": "Permits, plans and inspections, structural",
+			"unit": "each",
+			"low": 2400,
+			"high": 4200,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 1
+		},
+		{
+			"key": "asbestos.test",
+			"label": "Asbestos test, if needed",
+			"unit": "each",
+			"low": 350,
+			"high": 600,
+			"used_for": ["kitchen", "bathroom", "basement", "several", "other"],
+			"max_quantity": 1
+		}
+	]
+}
