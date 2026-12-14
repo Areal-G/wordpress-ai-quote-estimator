@@ -41,8 +41,9 @@ export class LeadsPage {
 		this.table = page.getByRole('table').filter({
 			has: page.getByRole('columnheader', { name: 'Project' }),
 		});
+		// Header rows hold WordPress's "Select All" checkbox in a cell too.
 		this.rows = this.table.getByRole('row').filter({
-			has: page.getByRole('cell'),
+			hasNot: page.getByRole('columnheader'),
 		});
 		this.search = page.getByRole('searchbox', { name: 'Search leads' });
 		this.searchButton = page.getByRole('button', { name: 'Search leads' });
@@ -93,7 +94,7 @@ export class LeadPage {
 			has: page.getByRole('columnheader', { name: 'Endpoint' }),
 		});
 		this.webhookAttempts = this.webhookLog.getByRole('row').filter({
-			has: page.getByRole('cell'),
+			hasNot: page.getByRole('columnheader'),
 		});
 		this.payload = page.getByText(/^Payload/);
 		this.resendNow = page.getByRole('button', { name: 'Resend now' });

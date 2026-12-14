@@ -23,11 +23,19 @@ export function selectedChoice(group, name) {
 }
 
 /**
+ * Picks a choice the way a visitor does, by clicking its label. The label's
+ * own radio input covers the text, so clicking the text alone would land on
+ * the input instead.
+ *
  * @param {import('@playwright/test').Locator} group Fieldset of choices.
  * @param {string}                             name  Visible choice text.
  */
 export async function choose(group, name) {
-	await group.getByText(name, { exact: true }).click();
+	const text = group.page().getByText(name, { exact: true });
+	await group
+		.locator('label', { has: text })
+		.or(group.getByRole('button', { name, exact: true }))
+		.click();
 }
 
 export class EstimatePage {

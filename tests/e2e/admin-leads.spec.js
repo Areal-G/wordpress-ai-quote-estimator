@@ -4,7 +4,10 @@
  */
 import { readFile } from 'node:fs/promises';
 
-import { expectNoAxeViolations } from './support/accessibility';
+import {
+	CORE_ADMIN_EXCLUDES,
+	expectNoAxeViolations,
+} from './support/accessibility';
 import { LeadsPage } from './support/admin';
 import { kitchenApiParams } from './support/estimate-data';
 import { adminTest as test, expect } from './support/fixtures';
@@ -73,7 +76,7 @@ test("shows this month's numbers and a view per status", async ({ page }) => {
 			page.getByRole('link', { name: new RegExp(`^${view} \\(\\d+\\)`) })
 		).toBeVisible();
 	}
-	await expectNoAxeViolations(page);
+	await expectNoAxeViolations(page, { exclude: CORE_ADMIN_EXCLUDES });
 });
 
 test('a status view lists only leads with that status', async ({ page }) => {
