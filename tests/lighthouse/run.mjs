@@ -5,6 +5,8 @@
  *
  * Usage: npm run test:lighthouse
  * WP_BASE_URL picks the site (default http://localhost:8640).
+ * LIGHTHOUSE_CHANNEL picks another browser Playwright knows, such as chrome or
+ * msedge, where the machine will not run Playwright's own Chromium build.
  */
 import { createServer } from 'node:net';
 
@@ -55,9 +57,10 @@ async function audit(port, url, config) {
 }
 
 const port = await freePort();
-// The "chromium" channel runs Chromium's new headless mode, which Lighthouse expects.
+// The "chromium" channel runs Chromium's new headless mode, which Lighthouse
+// expects; Chrome and Edge run it too.
 const browser = await chromium.launch({
-	channel: 'chromium',
+	channel: process.env.LIGHTHOUSE_CHANNEL || 'chromium',
 	args: [`--remote-debugging-port=${port}`],
 });
 
