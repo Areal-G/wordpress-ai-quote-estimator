@@ -47,6 +47,11 @@
 		</properties>
 	</rule>
 
+	<!-- WordPress includes a block's render.php inside a closure, so its variables are local, not globals. -->
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound">
+		<exclude-pattern>*/render.php</exclude-pattern>
+	</rule>
+
 	<!-- Classes follow PSR-4 (one class per file, file named after the class) so the plugin's small autoloader can find them. -->
 	<rule ref="WordPress.Files.FileName">
 		<exclude-pattern>wp-content/plugins/af-estimates/includes/*</exclude-pattern>
