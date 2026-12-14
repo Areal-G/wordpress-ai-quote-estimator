@@ -1,0 +1,74 @@
+.wp-block-alder-finch-faq {
+	display: flex;
+	flex-direction: column;
+}
+
+.wp-block-alder-finch-faq__item {
+	padding: 20px 0;
+	border-top: 1px solid var(--wp--preset--color--line);
+
+	&:last-child {
+		border-bottom: 1px solid var(--wp--preset--color--line);
+	}
+}
+
+.wp-block-alder-finch-faq__question {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--wp--preset--spacing--40);
+	margin: 0;
+	color: var(--wp--preset--color--ink);
+	font-family: var(--wp--preset--font-family--heading);
+	font-size: var(--wp--preset--font-size--medium);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.3;
+	cursor: pointer;
+	list-style: none;
+
+	&::-webkit-details-marker {
+		display: none;
+	}
+
+	// A plus that turns into a minus when open.
+	&::after {
+		content: "";
+		flex: none;
+		width: 14px;
+		height: 14px;
+		margin-top: 0.35em;
+		background:
+			linear-gradient(currentcolor, currentcolor) center / 100% 2px
+			no-repeat,
+			linear-gradient(currentcolor, currentcolor) center / 2px 100%
+			no-repeat;
+		color: var(--wp--preset--color--spruce);
+	}
+
+	&:focus-visible {
+		outline:
+			var(--wp--custom--focus--width) solid
+			var(--wp--preset--color--brass);
+		outline-offset: var(--wp--custom--focus--offset);
+	}
+}
+
+details[open] > .wp-block-alder-finch-faq__question::after {
+	background:
+		linear-gradient(currentcolor, currentcolor) center / 100% 2px
+		no-repeat;
+}
+
+.wp-block-alder-finch-faq__answer {
+	margin-top: 12px;
+	color: var(--wp--custom--color--text-soft);
+
+	p {
+		margin: 0;
+	}
+
+	p + p {
+		margin-top: 0.75em;
+	}
+}

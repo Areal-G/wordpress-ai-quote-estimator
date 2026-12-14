@@ -1,0 +1,31 @@
+.wp-block-alder-finch-trust-strip__list {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+	gap: var(--wp--preset--spacing--50);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wp-block-alder-finch-trust-strip__item {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--wp--preset--spacing--30);
+
+	.af-icon {
+		flex: none;
+		color: var(--wp--preset--color--spruce);
+		stroke-width: 1.8;
+	}
+}
+
+.wp-block-alder-finch-trust-strip__title {
+	display: block;
+	color: var(--wp--preset--color--ink);
+}
+
+.wp-block-alder-finch-trust-strip__text {
+	display: block;
+	color: var(--wp--preset--color--muted);
+	font-size: var(--wp--preset--font-size--small);
+}
