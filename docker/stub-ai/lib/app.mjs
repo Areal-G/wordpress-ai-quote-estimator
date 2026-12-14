@@ -25,7 +25,8 @@ import { checkLead, secretMatches, signatureMatches } from './webhook.mjs';
 export const MESSAGES_MODES = ['ok', 'down', 'slow', 'refuse'];
 export const WEBHOOK_MODES = ['ok', 'fail'];
 
-const MASKED_HEADERS = ['x-api-key', 'authorization', 'x-webhook-secret'];
+// API keys are masked. The webhook secret is not: it is the stack's own fixed value, and tests compare it.
+const MASKED_HEADERS = ['x-api-key', 'authorization'];
 const MAX_CALLS = 500;
 
 /**
@@ -78,7 +79,7 @@ export function loadFixtures(dir) {
 
 /**
  * @param {import('node:http').IncomingHttpHeaders} headers
- * @return {Record<string, string>} The headers with secrets replaced by `***`.
+ * @return {Record<string, string>} The headers with API keys replaced by `***`.
  */
 function maskHeaders(headers) {
 	const masked = {};
@@ -322,11 +323,12 @@ export function createStubServer(options) {
 			method: request.method,
 			path: url.pathname,
 			headers: maskHeaders(request.headers),
-			body: parseJson(raw) ?? raw,
+			// Exactly as received, so a test can check the HMAC signature against it.
+			body: raw,
 			status: null,
 		};
-		calls.unshift(call);
-		calls.length = Math.min(calls.length, MAX_CALLS);
+		calls.push(call);
+		calls.splice(0, calls.length - MAX_CALLS);
 
 		try {
 			if (url.pathname === '/v1/messages') {

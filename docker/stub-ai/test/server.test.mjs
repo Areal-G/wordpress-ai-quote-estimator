@@ -326,21 +326,25 @@ describe('POST /webhook/lead', () => {
 });
 
 describe('GET /__calls', () => {
-	it('records calls newest first, with keys masked', async () => {
+	it('records calls oldest first, raw, with API keys masked', async () => {
 		await askClaude();
 		await postLead();
 		const recorded = await calls();
 		assert.equal(recorded.length, 2);
-		assert.equal(recorded[0].path, '/webhook/lead');
-		assert.equal(recorded[0].status, 202);
-		assert.equal(recorded[0].route, 'valid');
-		assert.equal(recorded[0].headers['x-webhook-secret'], '***');
-		assert.equal(recorded[0].body.estimate_id, 'AF-2026-0418');
-		assert.equal(recorded[1].path, '/v1/messages');
-		assert.equal(recorded[1].answer, 'kitchen-galley');
-		assert.equal(recorded[1].headers['x-api-key'], '***');
+		assert.equal(recorded[0].method, 'POST');
+		assert.equal(recorded[0].path, '/v1/messages');
+		assert.equal(recorded[0].answer, 'kitchen-galley');
+		assert.equal(recorded[0].headers['x-api-key'], '***');
 		assert.ok(!JSON.stringify(recorded).includes(apiKey));
-		assert.ok(!JSON.stringify(recorded).includes(secret));
+		assert.equal(recorded[1].path, '/webhook/lead');
+		assert.equal(recorded[1].status, 202);
+		assert.equal(recorded[1].route, 'valid');
+		assert.equal(recorded[1].headers['x-webhook-secret'], secret);
+		assert.equal(recorded[1].body, JSON.stringify(lead));
+		assert.equal(
+			recorded[1].headers['x-signature'],
+			signatureFor(recorded[1].body, secret)
+		);
 	});
 
 	it('filters by path', async () => {
