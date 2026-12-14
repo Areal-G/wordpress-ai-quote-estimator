@@ -266,4 +266,14 @@ final class Block_Render_Test extends TestCase {
 		$this->assertStringNotContainsString( 'loading="lazy"', $priority );
 		$this->assertStringNotContainsString( 'srcset', $other );
 	}
+
+	/**
+	 * The estimate card on the home and service pages links to the estimate page, which the plugin needs to print it.
+	 */
+	public function test_compact_estimate_card_prints(): void {
+		$html = do_blocks( Markup::estimate_request( 'compact' ) );
+
+		$this->assertStringContainsString( 'What are we renovating?', $html );
+		$this->assertStringContainsString( '/get-an-estimate/', $html );
+	}
 }
