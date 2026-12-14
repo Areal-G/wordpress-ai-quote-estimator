@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Seed;
 
+use AlderFinch\Estimates\Http\Webhook_Dispatcher;
 use AlderFinch\Estimates\Plugin;
 use AlderFinch\Estimates\Settings;
 use DateTimeImmutable;
@@ -34,7 +35,7 @@ defined( 'ABSPATH' ) || exit;
  *     status: string,
  *     history?: list<array{0: string, 1: string}>,
  *     notes?: string,
- *     webhook: array{attempts: list<array{0: int, 1: int}>, next?: int}|null,
+ *     webhook: list<array{0: int, 1: int}>|null,
  *     unavailable?: bool
  * }
  */
@@ -51,12 +52,7 @@ final class Sample_Leads {
 	public const DONE_OPTION = 'alder_finch_seeded_leads';
 
 	/**
-	 * Where the samples say the lead intake is. Not called: the plugin's own sends are switched off while seeding.
-	 */
-	private const INTAKE_LABEL = 'n8n.alderfinch.example/webhook/lead';
-
-	/**
-	 * The board. `webhook.attempts` lists [HTTP status, milliseconds] per send, minutes apart as the plugin retries.
+	 * The board. `webhook` lists [HTTP status, milliseconds] per send, spaced as the plugin retries.
 	 *
 	 * @var array<string, Lead>
 	 */
@@ -77,7 +73,7 @@ final class Sample_Leads {
 			'received' => '2026-12-14 16:52',
 			'status'   => 'new',
 			'notes'    => 'Called, left a voicemail. Try again Tue.',
-			'webhook'  => array( 'attempts' => array( array( 202, 74 ) ) ),
+			'webhook'  => array( array( 202, 74 ) ),
 		),
 		'priya-natarajan' => array(
 			'request'  => array(
@@ -94,7 +90,7 @@ final class Sample_Leads {
 			'expect'   => 'estimate',
 			'received' => '2026-12-14 11:08',
 			'status'   => 'new',
-			'webhook'  => array( 'attempts' => array( array( 202, 81 ) ) ),
+			'webhook'  => array( array( 202, 81 ) ),
 		),
 		'elena-sokolova'  => array(
 			'request'     => array(
@@ -112,10 +108,7 @@ final class Sample_Leads {
 			'unavailable' => true,
 			'received'    => '2026-12-13 21:41',
 			'status'      => 'new',
-			'webhook'     => array(
-				'attempts' => array( array( 502, 1210 ), array( 502, 1180 ), array( 502, 1240 ) ),
-				'next'     => 15,
-			),
+			'webhook'     => array( array( 502, 1210 ), array( 502, 1180 ) ),
 		),
 		'marcus-hill'     => array(
 			'request'  => array(
@@ -137,7 +130,7 @@ final class Sample_Leads {
 				array( 'visit_booked', '2026-12-13 10:05' ),
 			),
 			'notes'    => 'Visit booked for Thu 18 Dec, 9 am. Check whether the dining room wall is load-bearing.',
-			'webhook'  => array( 'attempts' => array( array( 202, 69 ) ) ),
+			'webhook'  => array( array( 202, 69 ) ),
 		),
 		'tom-ana-becker'  => array(
 			'request'  => array(
@@ -158,7 +151,7 @@ final class Sample_Leads {
 				array( 'contacted', '2026-12-11 13:20' ),
 			),
 			'notes'    => 'Sent tile samples by email. They would like to start after the holidays.',
-			'webhook'  => array( 'attempts' => array( array( 202, 77 ) ) ),
+			'webhook'  => array( array( 202, 77 ) ),
 		),
 		'wei-zhang'       => array(
 			'request'  => array(
@@ -181,7 +174,7 @@ final class Sample_Leads {
 				array( 'won', '2026-12-12 17:05' ),
 			),
 			'notes'    => 'Signed on 12 Dec. Work starts 12 Jan.',
-			'webhook'  => array( 'attempts' => array( array( 202, 72 ) ) ),
+			'webhook'  => array( array( 202, 72 ) ),
 		),
 		'k-brandt'        => array(
 			'request'  => array(
@@ -220,7 +213,7 @@ final class Sample_Leads {
 				array( 'lost', '2026-12-11 11:30' ),
 			),
 			'notes'    => 'Went with a cabinet refacing company. Asked us to keep her in mind for the bathroom next year.',
-			'webhook'  => array( 'attempts' => array( array( 202, 80 ) ) ),
+			'webhook'  => array( array( 202, 80 ) ),
 		),
 	);
 
@@ -232,6 +225,13 @@ final class Sample_Leads {
 	private Plugin $plugin;
 
 	/**
+	 * The webhook URL the history shows: the one the site sends leads to.
+	 *
+	 * @var string
+	 */
+	private string $webhook_url;
+
+	/**
 	 * Seconds added to every sample date.
 	 *
 	 * @var int
@@ -241,12 +241,14 @@ final class Sample_Leads {
 	/**
 	 * Prepares the samples.
 	 *
-	 * @param Plugin                 $plugin The estimate plugin.
-	 * @param DateTimeImmutable|null $newest When the newest lead should have arrived; null keeps the dates as written.
+	 * @param Plugin                 $plugin      The estimate plugin.
+	 * @param string                 $webhook_url The webhook URL the history shows.
+	 * @param DateTimeImmutable|null $newest      When the newest lead should have arrived; null keeps the dates as written.
 	 */
-	public function __construct( Plugin $plugin, ?DateTimeImmutable $newest = null ) {
-		$this->plugin = $plugin;
-		$this->shift  = 0;
+	public function __construct( Plugin $plugin, string $webhook_url, ?DateTimeImmutable $newest = null ) {
+		$this->plugin      = $plugin;
+		$this->webhook_url = $webhook_url;
+		$this->shift       = 0;
 		if ( null !== $newest ) {
 			$this->shift = $newest->getTimestamp() - $this->local( self::NEWEST )->getTimestamp();
 		}
@@ -387,6 +389,7 @@ final class Sample_Leads {
 				array(
 					'from' => $status,
 					'to'   => $next,
+					'by'   => 'Sam Ortega',
 				),
 				$this->utc( $changed )
 			);
@@ -398,46 +401,69 @@ final class Sample_Leads {
 			$delivered = $this->webhook_history( $lead_id, $received, $lead['webhook'] );
 
 			$columns['webhook_status']   = $delivered ? 'delivered' : 'retrying';
-			$columns['webhook_attempts'] = count( $lead['webhook']['attempts'] );
+			$columns['webhook_attempts'] = count( $lead['webhook'] );
 		}
 
 		$columns['updated_at'] = $this->utc( $updated );
 		$this->plugin->leads()->update( $lead_id, $columns );
+		$this->date_emails( $lead_id, $received->modify( '+3 seconds' ) );
 	}
 
 	/**
-	 * Logs each webhook send, on the plugin's retry schedule (1, 5, 15, 30 and 70 minutes after the one before).
+	 * Moves the plugin's own email log lines for a lead to the time the lead arrived; it wrote them with today's date.
+	 *
+	 * @param int               $lead_id The lead.
+	 * @param DateTimeImmutable $sent_at When the emails went out.
+	 */
+	private function date_emails( int $lead_id, DateTimeImmutable $sent_at ): void {
+		global $wpdb;
+
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One update while seeding; the plugin's events are otherwise append-only.
+			$wpdb->prepare(
+				'UPDATE %i SET created_at = %s WHERE lead_id = %d AND type = %s',
+				$wpdb->prefix . 'af_lead_events',
+				$this->utc( $sent_at ),
+				$lead_id,
+				'email'
+			)
+		);
+	}
+
+	/**
+	 * Logs each webhook send, spaced by the plugin's retry schedule, in the shape the plugin logs its own sends.
 	 *
 	 * @param int               $lead_id  The lead.
 	 * @param DateTimeImmutable $received When the lead arrived.
-	 * @param array             $webhook  The sample's sends.
-	 * @phpstan-param array{attempts: list<array{0: int, 1: int}>, next?: int} $webhook
+	 * @param array             $sends    [HTTP status, milliseconds] per send.
+	 * @phpstan-param list<array{0: int, 1: int}> $sends
 	 * @return bool Whether the last send was delivered.
 	 */
-	private function webhook_history( int $lead_id, DateTimeImmutable $received, array $webhook ): bool {
-		$retry_minutes = array( 1, 5, 15, 30, 70 );
-		$sent_at       = $received->modify( '+2 seconds' );
-		$delivered     = false;
+	private function webhook_history( int $lead_id, DateTimeImmutable $received, array $sends ): bool {
+		$sent_at   = $received->modify( '+2 seconds' );
+		$delivered = false;
 
-		foreach ( $webhook['attempts'] as $index => list( $http_code, $duration_ms ) ) {
-			$delivered = $http_code >= 200 && $http_code < 300;
-			$data      = array(
-				'attempt'     => $index + 1,
-				'url'         => self::INTAKE_LABEL,
-				'http_code'   => $http_code,
-				'duration_ms' => $duration_ms,
-				'outcome'     => $delivered ? 'delivered' : 'failed',
+		foreach ( $sends as $index => list( $http_status, $duration_ms ) ) {
+			$attempt   = $index + 1;
+			$delivered = $http_status >= 200 && $http_status < 300;
+			$wait      = Webhook_Dispatcher::RETRY_MINUTES[ $index ] ?? null;
+			$next_at   = $delivered || null === $wait ? null : $sent_at->modify( sprintf( '+%d minutes', $wait ) );
+
+			$this->plugin->events()->add(
+				$lead_id,
+				'webhook_attempt',
+				array(
+					'attempt'       => $attempt,
+					'url'           => $this->webhook_url,
+					'status'        => $http_status,
+					'reason'        => get_status_header_desc( $http_status ),
+					'duration_ms'   => $duration_ms,
+					'error'         => '',
+					'next_retry_at' => null === $next_at ? '' : $this->utc( $next_at ),
+				),
+				$this->utc( $sent_at )
 			);
 
-			if ( ! $delivered ) {
-				$data['error'] = sprintf( 'HTTP %d', $http_code );
-				if ( count( $webhook['attempts'] ) - 1 === $index && isset( $webhook['next'] ) ) {
-					$data['next_attempt_at'] = $this->utc( $sent_at->modify( sprintf( '+%d minutes', $webhook['next'] ) ) );
-				}
-			}
-
-			$this->plugin->events()->add( $lead_id, 'webhook_attempt', $data, $this->utc( $sent_at ) );
-			$sent_at = $sent_at->modify( sprintf( '+%d minutes', $retry_minutes[ $index ] ?? 70 ) );
+			$sent_at = $next_at ?? $sent_at;
 		}
 
 		return $delivered;
