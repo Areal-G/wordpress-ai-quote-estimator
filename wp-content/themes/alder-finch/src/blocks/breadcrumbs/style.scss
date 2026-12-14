@@ -1,0 +1,24 @@
+.wp-block-alder-finch-breadcrumbs {
+	color: var(--wp--preset--color--muted);
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.wp-block-alder-finch-breadcrumbs__list {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wp-block-alder-finch-breadcrumbs__crumb + .wp-block-alder-finch-breadcrumbs__crumb::before {
+	content: "/";
+	margin: 0 8px;
+	color: var(--wp--custom--color--line-strong);
+}
+
+.wp-block-alder-finch-breadcrumbs a {
+	display: inline-block;
+	min-height: 24px;
+}
