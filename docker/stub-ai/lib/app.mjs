@@ -187,7 +187,7 @@ export function createStubServer(options) {
 				'There was an error parsing the body of your request: it is not valid JSON'
 			);
 		}
-		const bodyProblem = checkBody(body);
+		const bodyProblem = checkBody(body, request.headers);
 		if (bodyProblem) {
 			return apiError(
 				response,

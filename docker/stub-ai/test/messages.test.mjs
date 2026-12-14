@@ -33,14 +33,6 @@ describe('checkHeaders', () => {
 		assert.equal(checkHeaders(goodHeaders), null);
 	});
 
-	it('accepts the fallback beta among others', () => {
-		const headers = {
-			...goodHeaders,
-			'anthropic-beta': `other-beta-2026-01-01, ${FALLBACK_BETA}`,
-		};
-		assert.equal(checkHeaders(headers), null);
-	});
-
 	it('accepts a JSON content type with a charset', () => {
 		const headers = {
 			...goodHeaders,
@@ -60,8 +52,6 @@ describe('checkHeaders', () => {
 
 	for (const [name, value] of [
 		['anthropic-version', undefined],
-		['anthropic-beta', undefined],
-		['anthropic-beta', 'some-other-beta'],
 		['content-type', 'text/plain'],
 		['content-type', undefined],
 	]) {
@@ -77,7 +67,7 @@ describe('checkHeaders', () => {
 
 describe('checkBody', () => {
 	it('accepts the request the plugin sends', () => {
-		assert.equal(checkBody(goodBody()), null);
+		assert.equal(checkBody(goodBody(), goodHeaders), null);
 	});
 
 	it('accepts a system prompt as text blocks and a list of fallbacks', () => {
@@ -86,7 +76,7 @@ describe('checkBody', () => {
 			system: [{ type: 'text', text: 'Price book follows.' }],
 			fallbacks: [{ model: 'claude-fable-5-2' }],
 		};
-		assert.equal(checkBody(body), null);
+		assert.equal(checkBody(body, goodHeaders), null);
 	});
 
 	it('accepts content blocks and automatic tool choice', () => {
@@ -101,7 +91,7 @@ describe('checkBody', () => {
 			tool_choice: { type: 'auto' },
 			thinking: { type: 'adaptive' },
 		};
-		assert.equal(checkBody(body), null);
+		assert.equal(checkBody(body, goodHeaders), null);
 	});
 
 	const broken = {
@@ -130,9 +120,38 @@ describe('checkBody', () => {
 			(body.output_config.format = { type: 'json_object' }),
 		'a json_schema format with no schema': (body) =>
 			delete body.output_config.format.schema,
-		'no fallbacks': (body) => delete body.fallbacks,
+		'no fallbacks with a model that has a fallback': (body) =>
+			delete body.fallbacks,
 		'an empty fallbacks list': (body) => (body.fallbacks = []),
 	};
+
+	it('accepts the fallback beta among others', () => {
+		const headers = {
+			...goodHeaders,
+			'anthropic-beta': `other-beta-2026-01-01, ${FALLBACK_BETA}`,
+		};
+		assert.equal(checkBody(goodBody(), headers), null);
+	});
+
+	for (const beta of [undefined, 'some-other-beta']) {
+		it(`answers 400 for fallbacks with the anthropic-beta header ${
+			beta ?? 'missing'
+		}`, () => {
+			const headers = { ...goodHeaders, 'anthropic-beta': beta };
+			const problem = checkBody(goodBody(), headers);
+			assert.equal(problem?.status, 400);
+			assert.match(problem.message, /anthropic-beta/);
+		});
+	}
+
+	it('accepts Haiku with no fallbacks and no beta, as it has no fallback model', () => {
+		const { fallbacks: _fallbacks, ...body } = {
+			...goodBody(),
+			model: 'claude-haiku-5-5',
+		};
+		const { 'anthropic-beta': _beta, ...headers } = goodHeaders;
+		assert.equal(checkBody(body, headers), null);
+	});
 
 	for (const [what, breakIt] of Object.entries(broken)) {
 		it(`answers 400 for ${what}`, () => {
@@ -141,7 +160,7 @@ describe('checkBody', () => {
 			if (Array.isArray(replaced)) {
 				body = replaced;
 			}
-			const problem = checkBody(body);
+			const problem = checkBody(body, goodHeaders);
 			assert.equal(problem?.status, 400);
 			assert.equal(problem.type, 'invalid_request_error');
 		});

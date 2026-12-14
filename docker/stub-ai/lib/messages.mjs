@@ -9,6 +9,9 @@ export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 /** Descriptions shorter than this get the "needs more detail" answer. */
 export const NEEDS_DETAIL_BELOW = 60;
 
+/** Models with no fallback model, so the plugin sends no `fallbacks` for them. */
+const NO_FALLBACK_MODEL = /haiku/i;
+
 const NOT_A_JOB = /\b(?:offers?|seo|backlinks?)\b/i;
 const BATHROOM = /\bbathroom\b/i;
 const REQUEST_BLOCK = /<request>([\s\S]*?)<\/request>/g;
@@ -46,14 +49,6 @@ export function checkHeaders(headers) {
 	}
 	if (!headers['anthropic-version']) {
 		return invalid('anthropic-version: header is required');
-	}
-	const betas = String(headers['anthropic-beta'] ?? '')
-		.split(',')
-		.map((beta) => beta.trim());
-	if (!betas.includes(FALLBACK_BETA)) {
-		return invalid(
-			`fallbacks: requires the anthropic-beta header "${FALLBACK_BETA}"`
-		);
 	}
 	const contentType = String(headers['content-type'] ?? '');
 	if (!/^application\/json\b/i.test(contentType)) {
@@ -100,12 +95,27 @@ function isValidMessage(message) {
 }
 
 /**
+ * @param {import('node:http').IncomingHttpHeaders} headers
+ * @return {boolean} Whether the server-side fallback beta is switched on.
+ */
+function hasFallbackBeta(headers) {
+	return String(headers['anthropic-beta'] ?? '')
+		.split(',')
+		.map((beta) => beta.trim())
+		.includes(FALLBACK_BETA);
+}
+
+/**
  * Checks the body the way the real API would for this call.
  *
- * @param {unknown} body Parsed JSON body.
+ * The plugin asks for server-side fallbacks with every model that has a fallback model (all but Haiku), so the
+ * stand-in insists on them there: a request without them would lose the retry on a declined answer.
+ *
+ * @param {unknown}                                 body    Parsed JSON body.
+ * @param {import('node:http').IncomingHttpHeaders} headers Request headers.
  * @return {ApiError|null} The first problem, or null.
  */
-export function checkBody(body) {
+export function checkBody(body, headers) {
 	if (!isObject(body)) {
 		return invalid('The request body must be a JSON object');
 	}
@@ -156,6 +166,13 @@ export function checkBody(body) {
 	if (!isObject(format.schema)) {
 		return invalid('output_config.format.schema: Field required');
 	}
+	if (!('fallbacks' in body)) {
+		return NO_FALLBACK_MODEL.test(body.model)
+			? null
+			: invalid(
+					'Stand-in server: fallbacks is required for this model (send "default")'
+				);
+	}
 	const { fallbacks } = body;
 	const fallbacksOk =
 		fallbacks === 'default' ||
@@ -163,6 +180,11 @@ export function checkBody(body) {
 	if (!fallbacksOk) {
 		return invalid(
 			'fallbacks: must be "default" or a list of fallback models'
+		);
+	}
+	if (!hasFallbackBeta(headers)) {
+		return invalid(
+			`fallbacks: requires the anthropic-beta header "${FALLBACK_BETA}"`
 		);
 	}
 	return null;
