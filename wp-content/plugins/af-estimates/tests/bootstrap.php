@@ -1,6 +1,7 @@
 <?php
 /**
- * Starts the WordPress test suite with the plugin active.
+ * Starts the WordPress test suite with the plugin and the alder-finch theme active, for both test suites in the
+ * root phpunit.xml.dist.
  *
  * @package AlderFinch\Estimates
  */
@@ -21,12 +22,21 @@ require_once $af_tests_dir . '/includes/functions.php';
 
 tests_add_filter(
 	'muplugins_loaded',
-	static function (): void {
+	static function () use ( $af_root ): void {
+		// The test suite's WordPress lives in vendor/, so the repository's own themes folder is added beside it,
+		// before anything asks which theme is active.
+		register_theme_directory( $af_root . '/wp-content/themes' );
+
 		require dirname( __DIR__ ) . '/af-estimates.php';
 		\AlderFinch\Estimates\Installer::activate();
 	}
 );
 
+$af_activate_theme = static fn (): string => 'alder-finch';
+tests_add_filter( 'pre_option_template', $af_activate_theme );
+tests_add_filter( 'pre_option_stylesheet', $af_activate_theme );
+
 require $af_tests_dir . '/includes/bootstrap.php';
 
 require_once __DIR__ . '/phpunit/Test_Case.php';
+require_once $af_root . '/wp-content/themes/alder-finch/tests/php/Page_Case.php';
