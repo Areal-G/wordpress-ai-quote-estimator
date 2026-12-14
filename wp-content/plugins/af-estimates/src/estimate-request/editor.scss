@@ -1,0 +1,40 @@
+// Editor-only pieces of the preview. The rest comes from style.scss, which the
+// editor loads too, so the preview matches the front end.
+
+@function color($slug) {
+	@return var(--wp--preset--color--#{$slug});
+}
+
+.af-estimate__preview {
+	gap: 14px;
+	padding: 24px;
+	border-radius: 16px;
+}
+
+.af-estimate__chip.is-selected {
+	color: color(surface);
+	background: color(spruce);
+	border-color: color(spruce);
+}
+
+.af-estimate__preview-box {
+	display: block;
+	height: 44px;
+	background: color(surface);
+	border: 1.5px solid var(--af-field-border);
+	border-radius: 10px;
+}
+
+.af-estimate__preview-box--tall {
+	height: 84px;
+}
+
+.af-estimate__preview-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.af-estimate__aside-extras:empty {
+	display: none;
+}
