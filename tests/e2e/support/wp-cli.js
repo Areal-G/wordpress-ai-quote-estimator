@@ -110,6 +110,25 @@ export async function runWebhookRetries() {
 }
 
 /**
+ * Moves everything logged on a lead, its emails included, back in time, so a
+ * limit that counts from the last email has passed.
+ *
+ * @param {string} reference Lead reference, such as AF-2026-0042.
+ * @param {number} minutes   How far back.
+ */
+export async function backdateLeadEvents(reference, minutes) {
+	if (!/^AF-\d{4}-\d{4,6}$/.test(reference)) {
+		throw new Error(`Not a lead reference: ${reference}`);
+	}
+	const php = [
+		'global $wpdb;',
+		`$lead = ( new \\AlderFinch\\Estimates\\Data\\Lead_Repository() )->find_by_reference( '${reference}' );`,
+		`$wpdb->query( $wpdb->prepare( 'UPDATE ' . \\AlderFinch\\Estimates\\Data\\Schema::events_table() . ' SET created_at = %s WHERE lead_id = %d', gmdate( 'Y-m-d H:i:s', time() - ${minutes} * MINUTE_IN_SECONDS ), $lead['id'] ) );`,
+	].join(' ');
+	await wp('eval', php);
+}
+
+/**
  * Asks for an estimate through the plugin's PHP API: the same rules and
  * answers as the REST route, minus the nonce. The visitor key is new each
  * time so the per-visitor limit never applies.

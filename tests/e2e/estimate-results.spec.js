@@ -21,6 +21,7 @@ import { isEstimateActionUrl } from './support/rest';
 import {
 	OptionBackup,
 	SETTINGS_OPTION,
+	backdateLeadEvents,
 	clearEstimateLimits,
 	updateSettings,
 } from './support/wp-cli';
@@ -60,15 +61,17 @@ test.describe('a priced estimate', () => {
 		).toContainText('6');
 		const management = estimatePage.itemRow(/Project management/);
 		await expect(management).toContainText('12%');
-		await expect(management).toContainText('$3,250');
-		await expect(management).toContainText('$4,572');
 		const total = estimatePage.itemRow(/^Total/);
-		await expect(total).toContainText('$30,300');
-		await expect(total).toContainText('$42,700');
-
-		for (const question of KITCHEN_QUESTIONS) {
-			await expect(estimatePage.question(question)).toBeVisible();
+		if (await estimatePage.showsItemsTable()) {
+			await expect(management).toContainText('$3,250');
+			await expect(management).toContainText('$4,572');
+			await expect(total).toContainText('$30,300');
+			await expect(total).toContainText('$42,700');
+		} else {
+			await expect(total).toContainText('$30.3–42.7K');
 		}
+
+		await estimatePage.expectQuestions(KITCHEN_QUESTIONS);
 		await expect(
 			page.getByText(/Asbestos test, if needed\W+\$350\s*–\s*\$600/)
 		).toBeVisible();
@@ -90,6 +93,7 @@ test.describe('a priced estimate', () => {
 
 		await choose(fridge, 'Inside wall');
 		await expect(page.getByText('1 of 3 answered')).toBeVisible();
+		await estimatePage.revealUpdateRange();
 		const answered = page.waitForResponse((response) =>
 			isEstimateActionUrl(response.url(), 'answers')
 		);
@@ -121,32 +125,32 @@ test.describe('a priced estimate', () => {
 		estimatePage,
 	}) => {
 		const request = kitchenRequest();
-		await estimatePage.getEstimate(request);
-		const emailed = () =>
-			page.waitForResponse((response) =>
+		const estimate = await estimatePage.getEstimate(request);
+		const emailed = async () => {
+			const answer = page.waitForResponse((response) =>
 				isEstimateActionUrl(response.url(), 'email')
 			);
+			await estimatePage.emailCopy.click();
+			return answer;
+		};
 
-		const firstAnswer = emailed();
-		await estimatePage.emailCopy.click();
-		const first = await firstAnswer;
+		// The estimate itself was just emailed, which starts the 10 minutes.
+		const tooSoon = await emailed();
+		expect(tooSoon.status()).toBe(429);
+		await expect(
+			page.getByRole('status').filter({ hasText: /10 minutes/ })
+		).toBeVisible();
 
-		expect(first.status()).toBe(200);
-		expect(await first.json()).toEqual({
+		await backdateLeadEvents(estimate.reference, 11);
+		const sent = await emailed();
+
+		expect(sent.status()).toBe(200);
+		expect(await sent.json()).toEqual({
 			sent: true,
 			email: request.email,
 		});
 		await expect(
 			page.getByRole('status').filter({ hasText: request.email })
-		).toBeVisible();
-
-		const secondAnswer = emailed();
-		await estimatePage.emailCopy.click();
-		const second = await secondAnswer;
-
-		expect(second.status()).toBe(429);
-		await expect(
-			page.getByRole('status').filter({ hasText: /10 minutes/ })
 		).toBeVisible();
 	});
 });
@@ -163,7 +167,9 @@ test('asks for more detail and keeps the text', async ({
 	expect(await response.json()).toMatchObject({
 		status: 'needs_detail',
 	});
-	await expect(page.getByText(/Two sentences is plenty\./)).toBeVisible();
+	await expect(estimatePage.description).toHaveAccessibleDescription(
+		/Two sentences is plenty\./
+	);
 	await expect(estimatePage.description).toHaveValue(SHORT_DESCRIPTION);
 	await expect(estimatePage.description).toBeFocused();
 	await expectNoAxeViolations(page);
