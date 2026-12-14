@@ -365,6 +365,11 @@
 	white-space: pre;
 }
 
+.af-code:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
 /* Price book */
 .af-price-book .af-row-links a {
 	margin-right: 8px;

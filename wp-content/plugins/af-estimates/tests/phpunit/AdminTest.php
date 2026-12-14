@@ -461,6 +461,7 @@ final class AdminTest extends Test_Case {
 		$this->assertStringContainsString( '502 Bad Gateway', $html );
 		$this->assertStringContainsString( 'Retrying: try 1 of 6', $html );
 		$this->assertStringContainsString( 'Payload (signed, n8n lead qualifier format)', $html );
+		$this->assertStringContainsString( '<pre class="af-code" tabindex="0" role="region" aria-label="Payload JSON">', $html );
 		$this->assertStringContainsString( '&quot;source&quot;: &quot;alder-finch-estimate&quot;', $html );
 		$this->assertStringContainsString( 'Resend now', $html );
 		$this->assertStringContainsString( 'Where is this lead?', $html );

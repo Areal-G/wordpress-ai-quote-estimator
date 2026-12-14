@@ -478,7 +478,8 @@ final class Lead_Page {
 			<?php if ( '' !== $signature ) : ?>
 				<p class="af-subline"><code class="af-break">X-Signature: <?php echo esc_html( $signature ); ?></code></p>
 			<?php endif; ?>
-			<pre class="af-code"><?php echo esc_html( $pretty ); ?></pre>
+			<?php // Focusable, so keyboard users can scroll a payload longer than the box. ?>
+			<pre class="af-code" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'Payload JSON', 'af-estimates' ); ?>"><?php echo esc_html( $pretty ); ?></pre>
 			<p class="af-subline"><?php esc_html_e( 'Sent as one line of JSON. The signature covers those exact bytes.', 'af-estimates' ); ?></p>
 		</details>
 		<?php
