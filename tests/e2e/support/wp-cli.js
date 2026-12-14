@@ -1,0 +1,119 @@
+/**
+ * WP-CLI against the Docker stack, for the state a browser can't reach
+ * quickly: settings, the visitor limit counters, due cron events and leads
+ * made through the plugin's own PHP API.
+ */
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
+/*
+ * The command that runs `wp` inside the stack. Override it with AF_WP_CLI,
+ * for example "docker compose exec -T wordpress wp --allow-root".
+ */
+const WP_CLI = (process.env.AF_WP_CLI || 'docker compose run --rm -T cli wp')
+	.trim()
+	.split(/\s+/);
+
+export const SETTINGS_OPTION = 'af_estimates_settings';
+export const PRICE_BOOK_OPTION = 'af_estimates_price_book';
+export const WEBHOOK_RETRY_HOOK = 'af_estimates_webhook_retry';
+
+/**
+ * Runs one WP-CLI command and returns what it printed.
+ *
+ * @param {...string} args Arguments after `wp`.
+ * @return {Promise<string>} Standard output, trimmed.
+ */
+export async function wp(...args) {
+	const [command, ...prefix] = WP_CLI;
+	const { stdout } = await execFileAsync(command, [...prefix, ...args], {
+		maxBuffer: 16 * 1024 * 1024,
+	});
+	return stdout.trim();
+}
+
+/**
+ * @param {string} name Option name.
+ * @return {Promise<unknown>} The option's value, decoded.
+ */
+export async function getOption(name) {
+	return JSON.parse(await wp('option', 'get', name, '--format=json'));
+}
+
+/**
+ * @param {string}  name  Option name.
+ * @param {unknown} value New value, stored as WordPress would store the array.
+ */
+export async function setOption(name, value) {
+	await wp('option', 'update', name, JSON.stringify(value), '--format=json');
+}
+
+/**
+ * Keeps a copy of an option so a test can change it and put it back after.
+ */
+export class OptionBackup {
+	/** @param {string} name Option name. */
+	constructor(name) {
+		this.name = name;
+		this.saved = undefined;
+	}
+
+	async save() {
+		this.saved = await getOption(this.name);
+	}
+
+	async restore() {
+		await setOption(this.name, this.saved);
+	}
+}
+
+/**
+ * @param {Record<string, unknown>} changes Settings keys and their new values.
+ */
+export async function updateSettings(changes) {
+	const settings = await getOption(SETTINGS_OPTION);
+	await setOption(SETTINGS_OPTION, { ...settings, ...changes });
+}
+
+/**
+ * @param {string} key Settings key.
+ * @return {Promise<unknown>} Its current value.
+ */
+export async function getSetting(key) {
+	const settings = await getOption(SETTINGS_OPTION);
+	return settings[key];
+}
+
+/**
+ * Every test comes from the same address, so the per-visitor and per-site
+ * hourly counters (transients) are cleared before tests that ask for estimates.
+ */
+export async function clearEstimateLimits() {
+	await wp('transient', 'delete', '--all');
+}
+
+/** Runs the scheduled webhook retries now instead of in a few minutes. */
+export async function runWebhookRetries() {
+	await wp('cron', 'event', 'run', WEBHOOK_RETRY_HOOK);
+}
+
+/**
+ * Asks for an estimate through the plugin's PHP API: the same rules and
+ * answers as the REST route, minus the nonce. The visitor key is new each
+ * time so the per-visitor limit never applies.
+ *
+ * @param {Record<string, unknown>} params Estimate request fields.
+ * @return {Promise<Record<string, unknown>>} The answer, as the REST route sends it.
+ */
+export async function submitEstimate(params) {
+	const encoded = Buffer.from(JSON.stringify(params)).toString('base64');
+	const php = [
+		`$params = json_decode( base64_decode( '${encoded}' ), true );`,
+		'$plugin = \\AlderFinch\\Estimates\\Plugin::instance();',
+		`echo wp_json_encode( $plugin->submissions()->submit( $params, 'e2e-${randomUUID()}' ) );`,
+	].join(' ');
+	return JSON.parse(await wp('eval', php));
+}
