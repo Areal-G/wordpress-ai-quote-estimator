@@ -38,8 +38,9 @@ export class LeadsPage {
 	constructor(page) {
 		this.page = page;
 		this.heading = page.getByRole('heading', { name: 'Leads', level: 1 });
+		// Name is the list's primary column, the one WordPress keeps on phones.
 		this.table = page.getByRole('table').filter({
-			has: page.getByRole('columnheader', { name: 'Project' }),
+			has: page.getByRole('columnheader', { name: /^Name/ }),
 		});
 		// Header rows hold WordPress's "Select All" checkbox in a cell too.
 		this.rows = this.table.getByRole('row').filter({

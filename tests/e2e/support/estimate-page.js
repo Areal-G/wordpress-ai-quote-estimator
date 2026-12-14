@@ -66,21 +66,30 @@ export class EstimatePage {
 			name: /^Your \w+ estimate/,
 		});
 		this.guidePrice = page.getByRole('region', { name: /^Guide price/ });
-		this.itemsTable = page.getByRole('table', { name: "What's in it" });
+		// Wide screens show the lines as a table, small ones as a list with
+		// short amounts and a total line under it. Only one of them is shown.
+		this.items = page.getByRole('region', { name: "What's in it" });
+		this.itemsTable = this.items.getByRole('table');
 		this.itemRows = this.itemsTable
 			.getByRole('row')
-			.filter({ has: page.getByRole('cell') });
-		this.moreLines = page.getByRole('button', {
-			name: /^Show \d+ more lines?$/,
-		});
+			.filter({ has: page.getByRole('cell') })
+			.or(this.items.getByRole('listitem'))
+			.or(
+				this.items.getByRole('paragraph').filter({ hasText: /^Total/ })
+			);
+		this.moreLines = this.items.getByText(/^Show \d+ more lines?$/);
 		this.updateRange = page.getByRole('button', {
 			name: 'Update my range',
 		});
+		// Small screens ask the follow-up questions one at a time.
+		this.nextQuestion = page.getByRole('button', { name: 'Next question' });
 		this.emailCopy = page.getByRole('button', {
 			name: 'Email me this estimate',
 		});
+		// "We'll price this by hand instead", or "We'll check this one by
+		// hand" when the home is outside the service area.
 		this.byHandHeading = page.getByRole('heading', {
-			name: "We'll price this by hand instead",
+			name: /^We'll (price|check) this .*by hand/,
 		});
 		this.limitHeading = page.getByRole('heading', {
 			name: /^That's \d+ estimates? in an hour/,
@@ -110,10 +119,37 @@ export class EstimatePage {
 		return this.itemRows.filter({ hasText: text });
 	}
 
-	/** Phones show the first lines only, behind a "Show more" button. */
+	/** Phones show the first lines only, behind a "Show more" summary. */
 	async showAllLines() {
 		if (await this.moreLines.isVisible()) {
 			await this.moreLines.click();
+		}
+	}
+
+	/** Whether the lines show as the wide table rather than the phone list. */
+	async showsItemsTable() {
+		return this.itemsTable.isVisible();
+	}
+
+	/**
+	 * Checks each follow-up question is shown, moving on to the next one where
+	 * the screen shows one at a time.
+	 *
+	 * @param {string[]} questions Legends, in order.
+	 */
+	async expectQuestions(questions) {
+		for (const question of questions) {
+			await expect(this.question(question)).toBeVisible();
+			if (await this.nextQuestion.isVisible()) {
+				await this.nextQuestion.click();
+			}
+		}
+	}
+
+	/** Moves through the questions until "Update my range" is shown. */
+	async revealUpdateRange() {
+		while (!(await this.updateRange.isVisible())) {
+			await this.nextQuestion.click();
 		}
 	}
 

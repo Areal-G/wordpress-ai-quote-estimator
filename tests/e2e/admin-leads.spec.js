@@ -13,6 +13,9 @@ import { kitchenApiParams } from './support/estimate-data';
 import { adminTest as test, expect } from './support/fixtures';
 import { clearEstimateLimits, submitEstimate } from './support/wp-cli';
 
+/** Below this width WordPress's admin switches to its phone layout. */
+const CORE_PHONE_ADMIN_WIDTH = 783;
+
 const SEEDED_LEADS = [
 	'Jordan Reyes',
 	'Priya Natarajan',
@@ -91,7 +94,14 @@ test('a status view lists only leads with that status', async ({ page }) => {
 	).toBeVisible();
 });
 
-test('filters by project type and by webhook result', async ({ page }) => {
+test('filters by project type and by webhook result', async ({
+	page,
+	viewport,
+}) => {
+	test.skip(
+		viewport.width < CORE_PHONE_ADMIN_WIDTH,
+		'WordPress hides list-table filters below 782px, on every admin list.'
+	);
 	const leads = new LeadsPage(page);
 
 	await leads.projectType.selectOption({ label: 'Bathroom' });
