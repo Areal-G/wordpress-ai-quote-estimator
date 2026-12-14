@@ -1,0 +1,26 @@
+{
+	"id": "msg_01NotAJob000421",
+	"type": "message",
+	"role": "assistant",
+	"model": "claude-opus-5-5",
+	"content": [
+		{
+			"type": "thinking",
+			"thinking": "",
+			"signature": "EuYBCkQYAiJAob000421"
+		},
+		{
+			"type": "text",
+			"text": "{\"status\": \"not_a_job\", \"summary\": \"Marketing offer, not a renovation request\", \"items\": [], \"questions\": [], \"assumptions\": [], \"not_included\": []}"
+		}
+	],
+	"stop_reason": "end_turn",
+	"stop_sequence": null,
+	"stop_details": null,
+	"usage": {
+		"input_tokens": 2580,
+		"output_tokens": 90,
+		"cache_creation_input_tokens": 0,
+		"cache_read_input_tokens": 0
+	}
+}

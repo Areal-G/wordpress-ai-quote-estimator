@@ -1,0 +1,26 @@
+{
+	"id": "msg_01NeedsDetail0420",
+	"type": "message",
+	"role": "assistant",
+	"model": "claude-opus-5-5",
+	"content": [
+		{
+			"type": "thinking",
+			"thinking": "",
+			"signature": "EuYBCkQYAiJAtail0420"
+		},
+		{
+			"type": "text",
+			"text": "{\"status\": \"needs_detail\", \"summary\": \"\", \"items\": [], \"questions\": [{\"question\": \"What's changing, and roughly how big is the room?\", \"options\": [], \"why\": \"Two sentences is plenty.\"}], \"assumptions\": [], \"not_included\": []}"
+		}
+	],
+	"stop_reason": "end_turn",
+	"stop_sequence": null,
+	"stop_details": null,
+	"usage": {
+		"input_tokens": 2600,
+		"output_tokens": 140,
+		"cache_creation_input_tokens": 0,
+		"cache_read_input_tokens": 0
+	}
+}
