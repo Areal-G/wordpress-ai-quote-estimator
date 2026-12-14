@@ -1,0 +1,306 @@
+<?php
+/**
+ * The owner's price book.
+ *
+ * @package AlderFinch\Estimates
+ */
+
+declare( strict_types=1 );
+
+namespace AlderFinch\Estimates\Pricing;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The only source of prices. Seeded from data/price-book.json on activation, then edited on Estimates → Price book.
+ *
+ * @phpstan-type Item array{
+ *     key: string,
+ *     label: string,
+ *     unit: string,
+ *     low: int,
+ *     high: int,
+ *     used_for: list<string>,
+ *     max_quantity: int
+ * }
+ * @phpstan-type Tier array{label: string, low: int, high: int}
+ * @phpstan-type ProjectType array{label: string, tiers: list<Tier>}
+ */
+final class Price_Book {
+
+	public const OPTION   = 'af_estimates_price_book';
+	public const UNITS    = array( 'each', 'lin_ft', 'sq_ft' );
+	public const ROUNDING = array( 1, 10, 50, 100, 500, 1000 );
+
+	/**
+	 * Items keyed by their key.
+	 *
+	 * @var array<string, Item>
+	 */
+	private array $items;
+
+	/**
+	 * Project types keyed by slug.
+	 *
+	 * @var array<string, ProjectType>
+	 */
+	private array $project_types;
+
+	/**
+	 * Percent added for project management.
+	 *
+	 * @var int
+	 */
+	private int $management_percent;
+
+	/**
+	 * Totals are rounded to this many dollars.
+	 *
+	 * @var int
+	 */
+	private int $round_to;
+
+	/**
+	 * Creates a price book.
+	 *
+	 * @param list<Item>                 $items              Items.
+	 * @param array<string, ProjectType> $project_types      Project types keyed by slug.
+	 * @param int                        $management_percent Percent added for project management.
+	 * @param int                        $round_to           Totals are rounded to this many dollars.
+	 */
+	public function __construct( array $items, array $project_types, int $management_percent, int $round_to ) {
+		$this->items = array();
+
+		foreach ( $items as $item ) {
+			$this->items[ $item['key'] ] = $item;
+		}
+
+		$this->project_types      = $project_types;
+		$this->management_percent = $management_percent;
+		$this->round_to           = $round_to;
+	}
+
+	/**
+	 * The price book saved by the owner, or the bundled one when nothing usable is saved.
+	 */
+	public static function load(): self {
+		$stored = get_option( self::OPTION );
+
+		if ( is_array( $stored ) ) {
+			$book = self::from_array( $stored );
+
+			if ( null !== $book ) {
+				return $book;
+			}
+		}
+
+		return self::bundled();
+	}
+
+	/**
+	 * The price book shipped with the plugin in data/price-book.json.
+	 *
+	 * @throws \UnexpectedValueException When the file is missing or invalid, which only a broken install causes.
+	 */
+	public static function bundled(): self {
+		$json = (string) file_get_contents( \AlderFinch\Estimates\PLUGIN_DIR . '/data/price-book.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file in the plugin.
+		$data = json_decode( $json, true );
+		$book = is_array( $data ) ? self::from_array( $data ) : null;
+
+		if ( null === $book ) {
+			throw new \UnexpectedValueException( 'data/price-book.json is missing or not a valid price book.' );
+		}
+
+		return $book;
+	}
+
+	/**
+	 * Builds a price book from its stored shape (the same shape as data/price-book.json). Returns null when the
+	 * data is not a usable price book.
+	 *
+	 * @param array<mixed> $data Stored price book.
+	 */
+	public static function from_array( array $data ): ?self {
+		if ( ! isset( $data['items'], $data['project_types'] ) || ! is_array( $data['items'] ) || ! is_array( $data['project_types'] ) ) {
+			return null;
+		}
+
+		$project_types = array();
+
+		foreach ( $data['project_types'] as $slug => $type ) {
+			if ( ! is_string( $slug ) || ! is_array( $type ) || ! isset( $type['label'] ) || ! is_string( $type['label'] ) ) {
+				return null;
+			}
+
+			$tiers = array();
+
+			foreach ( is_array( $type['tiers'] ?? null ) ? $type['tiers'] : array() as $tier ) {
+				if ( is_array( $tier ) && 3 === count( $tier ) ) {
+					list( $label, $low, $high ) = array_values( $tier );
+					$tiers[]                    = array(
+						'label' => (string) $label,
+						'low'   => (int) $low,
+						'high'  => (int) $high,
+					);
+				}
+			}
+
+			$project_types[ $slug ] = array(
+				'label' => $type['label'],
+				'tiers' => $tiers,
+			);
+		}
+
+		$validator = new Price_Book_Validator( array_keys( $project_types ) );
+		$items     = array();
+
+		foreach ( $data['items'] as $raw ) {
+			$result = $validator->validate_item( is_array( $raw ) ? $raw : array() );
+
+			if ( null === $result['item'] ) {
+				return null;
+			}
+
+			$items[] = $result['item'];
+		}
+
+		$percent  = filter_var( $data['management_percent'] ?? 12, FILTER_VALIDATE_INT );
+		$round_to = filter_var( $data['round_to'] ?? 100, FILTER_VALIDATE_INT );
+
+		if ( false === $percent || $percent < 0 || $percent > 50 || ! in_array( $round_to, self::ROUNDING, true ) ) {
+			return null;
+		}
+
+		return new self( $items, $project_types, $percent, $round_to );
+	}
+
+	/**
+	 * The stored shape, the same as data/price-book.json.
+	 *
+	 * @return array{currency: string, management_percent: int, round_to: int, project_types: array<string, array{label: string, tiers: list<array{0: string, 1: int, 2: int}>}>, items: list<Item>}
+	 */
+	public function to_array(): array {
+		$project_types = array();
+
+		foreach ( $this->project_types as $slug => $type ) {
+			$project_types[ $slug ] = array(
+				'label' => $type['label'],
+				'tiers' => array_map(
+					static fn( array $tier ): array => array( $tier['label'], $tier['low'], $tier['high'] ),
+					$type['tiers']
+				),
+			);
+		}
+
+		return array(
+			'currency'           => $this->currency(),
+			'management_percent' => $this->management_percent,
+			'round_to'           => $this->round_to,
+			'project_types'      => $project_types,
+			'items'              => array_values( $this->items ),
+		);
+	}
+
+	/**
+	 * Saves this price book as the owner's.
+	 */
+	public function save(): void {
+		update_option( self::OPTION, $this->to_array(), false );
+	}
+
+	/**
+	 * Prices are whole US dollars.
+	 */
+	public function currency(): string {
+		return 'USD';
+	}
+
+	/**
+	 * Items keyed by their key, in the owner's order.
+	 *
+	 * @return array<string, Item>
+	 */
+	public function items(): array {
+		return $this->items;
+	}
+
+	/**
+	 * One item, or null when the key is not in the price book.
+	 *
+	 * @param string $key Item key.
+	 * @return Item|null
+	 */
+	public function item( string $key ): ?array {
+		return $this->items[ $key ] ?? null;
+	}
+
+	/**
+	 * Every item key.
+	 *
+	 * @return list<string>
+	 */
+	public function keys(): array {
+		return array_keys( $this->items );
+	}
+
+	/**
+	 * Percent added for project management.
+	 */
+	public function management_percent(): int {
+		return $this->management_percent;
+	}
+
+	/**
+	 * Totals are rounded to this many dollars.
+	 */
+	public function round_to(): int {
+		return $this->round_to;
+	}
+
+	/**
+	 * Project type names keyed by slug.
+	 *
+	 * @return array<string, string>
+	 */
+	public function project_types(): array {
+		return array_map( static fn( array $type ): string => $type['label'], $this->project_types );
+	}
+
+	/**
+	 * The name of a project type.
+	 *
+	 * @param string $slug Project type slug.
+	 */
+	public function project_type_label( string $slug ): string {
+		return $this->project_types[ $slug ]['label'] ?? $slug;
+	}
+
+	/**
+	 * Typical price ranges for a project type, for the range bar on the result.
+	 *
+	 * @param string $slug Project type slug.
+	 * @return list<Tier>
+	 */
+	public function tiers( string $slug ): array {
+		return $this->project_types[ $slug ]['tiers'] ?? array();
+	}
+
+	/**
+	 * A copy with other items.
+	 *
+	 * @param list<Item> $items Items.
+	 */
+	public function with_items( array $items ): self {
+		return new self( $items, $this->project_types, $this->management_percent, $this->round_to );
+	}
+
+	/**
+	 * A copy with other management percent and rounding.
+	 *
+	 * @param int $management_percent Percent added for project management.
+	 * @param int $round_to           Totals are rounded to this many dollars.
+	 */
+	public function with_totals( int $management_percent, int $round_to ): self {
+		return new self( array_values( $this->items ), $this->project_types, $management_percent, $round_to );
+	}
+}
