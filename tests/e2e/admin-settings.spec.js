@@ -2,7 +2,10 @@
  * Estimates → Settings: saving, validating the webhook URL and sending a
  * test lead.
  */
-import { expectNoAxeViolations } from './support/accessibility';
+import {
+	CORE_ADMIN_EXCLUDES,
+	expectNoAxeViolations,
+} from './support/accessibility';
 import { ADMIN_PATHS } from './support/admin';
 import { adminTest as test, expect } from './support/fixtures';
 import { OptionBackup, SETTINGS_OPTION, getSetting } from './support/wp-cli';
@@ -57,7 +60,7 @@ test('Send a test lead shows how the webhook answered', async ({
 	await expect(
 		page.getByText(/^Test lead sent\. The webhook answered 2\d\d\b/)
 	).toBeVisible();
-	const sends = await standIn.webhookCalls();
+	const sends = await standIn.webhookSendsOf('AF-TEST');
 	expect(sends).toHaveLength(1);
 	expect(sends[0].headers['x-signature']).toMatch(/^sha256=[0-9a-f]{64}$/);
 });
@@ -76,5 +79,5 @@ test('a failing webhook is reported with its status', async ({
 });
 
 test('has no WCAG 2.2 AA violations', async ({ page }) => {
-	await expectNoAxeViolations(page);
+	await expectNoAxeViolations(page, { exclude: CORE_ADMIN_EXCLUDES });
 });

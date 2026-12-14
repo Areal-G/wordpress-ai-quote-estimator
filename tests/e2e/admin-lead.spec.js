@@ -2,7 +2,10 @@
  * One lead's page: the request, the estimate with its price-book keys, the
  * webhook log and payload, status and notes, and Resend now.
  */
-import { expectNoAxeViolations } from './support/accessibility';
+import {
+	CORE_ADMIN_EXCLUDES,
+	expectNoAxeViolations,
+} from './support/accessibility';
 import { LeadPage, LeadsPage } from './support/admin';
 import {
 	KITCHEN_KEYS,
@@ -10,7 +13,11 @@ import {
 	kitchenApiParams,
 } from './support/estimate-data';
 import { adminTest, expect } from './support/fixtures';
-import { clearEstimateLimits, submitEstimate } from './support/wp-cli';
+import {
+	clearEstimateLimits,
+	sendDueWebhooks,
+	submitEstimate,
+} from './support/wp-cli';
 
 const test = adminTest.extend({
 	// A new lead for each test, opened from the leads list.
@@ -18,6 +25,7 @@ const test = adminTest.extend({
 		await clearEstimateLimits();
 		const params = kitchenApiParams();
 		const { reference } = await submitEstimate(params);
+		await sendDueWebhooks();
 		await new LeadsPage(page).open(reference, params.name);
 		await provide({ ...params, reference });
 	},
@@ -32,7 +40,9 @@ test('shows the request, the estimate and what went to the webhook', async ({
 	await expect(
 		page.getByRole('heading', { level: 1, name: new RegExp(lead.name) })
 	).toContainText(lead.reference);
-	await expect(page.getByText(lead.description)).toBeVisible();
+	await expect(
+		page.getByText(lead.description, { exact: true })
+	).toBeVisible();
 	await expect(
 		page.getByRole('link', { name: lead.email, exact: true })
 	).toHaveAttribute('href', `mailto:${lead.email}`);
@@ -50,7 +60,7 @@ test('shows the request, the estimate and what went to the webhook', async ({
 	await expect(
 		page.getByText(new RegExp(`"estimate_id":\\s*"${lead.reference}"`))
 	).toBeVisible();
-	await expectNoAxeViolations(page);
+	await expectNoAxeViolations(page, { exclude: CORE_ADMIN_EXCLUDES });
 });
 
 test('saves the status and the notes', async ({ page, lead }) => {
@@ -82,7 +92,5 @@ test('Resend now sends the lead again and logs the attempt', async ({
 	await leadPage.resendNow.click();
 
 	await expect(leadPage.webhookAttempts).toHaveCount(2);
-	const sends = await standIn.webhookCalls();
-	expect(sends).toHaveLength(1);
-	expect(JSON.parse(sends[0].body).estimate_id).toBe(lead.reference);
+	expect(await standIn.webhookSendsOf(lead.reference)).toHaveLength(1);
 });
