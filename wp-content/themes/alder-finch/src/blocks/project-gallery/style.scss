@@ -1,0 +1,82 @@
+.wp-block-alder-finch-project-gallery {
+	display: grid;
+	gap: var(--wp--preset--spacing--50);
+}
+
+.wp-block-alder-finch-project-gallery__item {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 0;
+}
+
+.wp-block-alder-finch-project-gallery__image {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 14px;
+	object-fit: cover;
+}
+
+.wp-block-alder-finch-project-gallery__title {
+	display: block;
+	color: var(--wp--preset--color--ink);
+}
+
+.wp-block-alder-finch-project-gallery__meta {
+	display: block;
+	color: var(--wp--preset--color--muted);
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.wp-block-alder-finch-project-gallery__missing {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 4 / 5;
+	border: 1px dashed var(--wp--custom--color--line-strong);
+	border-radius: 14px;
+	color: var(--wp--preset--color--muted);
+}
+
+// Grid: three tall photos a row.
+.wp-block-alder-finch-project-gallery--grid {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+
+	@media (min-width: 782px) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.wp-block-alder-finch-project-gallery__image {
+		aspect-ratio: 4 / 5;
+	}
+
+	// Two projects share the row in a wider shape instead of leaving a gap.
+	@media (min-width: 782px) {
+
+		&:has(> :nth-child(2):last-child) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+
+			.wp-block-alder-finch-project-gallery__image {
+				aspect-ratio: 4 / 3;
+			}
+		}
+	}
+}
+
+// Mosaic: four columns of equal height; wide items span two.
+.wp-block-alder-finch-project-gallery--mosaic {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+
+	.wp-block-alder-finch-project-gallery__image {
+		aspect-ratio: auto;
+		height: clamp(260px, 30vw, 420px);
+	}
+
+	@media (min-width: 782px) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+
+		.is-wide {
+			grid-column: span 2;
+		}
+	}
+}
