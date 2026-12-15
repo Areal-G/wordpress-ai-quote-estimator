@@ -3,7 +3,7 @@
  * front end, and the settings in the sidebar.
  */
 
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	BlockControls,
 	HeadingLevelDropdown,
@@ -25,8 +25,41 @@ import { projectTypeOptions } from './project-types';
 const HEADING_LEVELS = [1, 2, 3];
 
 /**
+ * What the preview shows, in words, for screen readers in the editor canvas.
+ *
+ * @param {boolean}                               compact  Hero card instead of the full form.
+ * @param {Array<{value: string, label: string}>} types    Project types shown.
+ * @param {string}                                selected Type selected at start.
+ * @return {string} Description of the preview.
+ */
+export function previewDescription(compact, types, selected) {
+	const kind = compact
+		? __('Estimate form, short card', 'af-estimates')
+		: __('Estimate form, full version', 'af-estimates');
+	const count = sprintf(
+		/* translators: %s: number of project types the form offers. */
+		_n('%s project type', '%s project types', types.length, 'af-estimates'),
+		types.length
+	);
+	const start = types.find((type) => type.value === selected);
+	const facts = [
+		kind,
+		count,
+		start &&
+			/* translators: %s: a project type, such as Kitchen. */
+			sprintf(__('%s selected', 'af-estimates'), start.label),
+	].filter(Boolean);
+	return sprintf(
+		/* translators: %s: what the form preview shows, such as "Estimate form, full version, 5 project types". */
+		__('%s. Change it in the block settings.', 'af-estimates'),
+		facts.join(', ')
+	);
+}
+
+/**
  * The form as a picture: the same classes as the front end, but no live
  * controls, so clicks in the editor select the block instead of typing.
+ * Screen readers get one sentence that says what it shows.
  *
  * @param {Object}                                props
  * @param {boolean}                               props.compact  Hero card instead of the full form.
@@ -37,7 +70,8 @@ function FormPreview({ compact, types, selected }) {
 	return (
 		<div
 			className="af-estimate__card af-estimate__preview"
-			aria-hidden="true"
+			role="img"
+			aria-label={previewDescription(compact, types, selected)}
 		>
 			{compact && (
 				<span className="af-estimate__label">
@@ -208,12 +242,21 @@ export default function Edit({ attributes, setAttributes }) {
 				<PanelBody title={__('Project types', 'af-estimates')}>
 					{allTypes.map((type) => {
 						const shown = shownTypes.includes(type);
+						const last = shown && 1 === shownTypes.length;
 						return (
 							<CheckboxControl
 								key={type.value}
 								label={type.label}
 								checked={shown}
-								disabled={shown && 1 === shownTypes.length}
+								disabled={last}
+								help={
+									last
+										? __(
+												'At least one project type stays shown.',
+												'af-estimates'
+											)
+										: undefined
+								}
 								onChange={(value) =>
 									setTypeShown(type.value, value)
 								}

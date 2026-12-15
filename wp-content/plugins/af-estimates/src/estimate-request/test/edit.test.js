@@ -182,4 +182,28 @@ describe('the block in the editor', () => {
 			selectedType: 'basement',
 		});
 	});
+
+	it('describes the preview for screen readers instead of hiding it', () => {
+		setup({
+			projectTypes: ['kitchen', 'bathroom'],
+			selectedType: 'kitchen',
+		});
+		expect(
+			screen.getByRole('img', {
+				name: 'Estimate form, full version, 2 project types, Kitchen selected. Change it in the block settings.',
+			})
+		).toBeInTheDocument();
+	});
+
+	it('says why the last project type cannot be unchecked', () => {
+		setup({ projectTypes: ['bathroom'] });
+		const last = sidebar().getByRole('checkbox', { name: 'Bathroom' });
+		expect(last).toBeDisabled();
+		expect(last).toHaveAccessibleDescription(
+			'At least one project type stays shown.'
+		);
+		expect(
+			sidebar().getByRole('checkbox', { name: 'Kitchen' })
+		).not.toHaveAccessibleDescription();
+	});
 });
