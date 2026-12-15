@@ -172,7 +172,8 @@ final class Site {
 	}
 
 	/**
-	 * Stores where leads go: the webhook and its secret, the booking page and the owner's email.
+	 * Stores where leads go: the webhook and its secret, the booking page and the owner's email, and what the
+	 * assistant is told about the business: its work and the ZIP prefixes it serves.
 	 *
 	 * @param string $webhook_url    The lead intake.
 	 * @param string $webhook_secret The shared secret that signs every lead (stored encrypted by the plugin).
@@ -195,6 +196,8 @@ final class Site {
 					'webhook_auth'   => Settings::WEBHOOK_AUTH_SIGNED,
 					'booking_url'    => home_url( '/about/#visit' ),
 					'notify_email'   => self::OWNER_EMAIL,
+					'business'       => 'Kitchen and bathroom remodels in Pierce County, WA. We don\'t do roofing, decks or new builds. Typical jobs run $16k to $110k.',
+					'service_area'   => array( '984', '983' ),
 				)
 			)
 		);
