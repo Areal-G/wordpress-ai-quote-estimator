@@ -33,6 +33,7 @@ final class Installer {
 		Settings::API_KEY_OPTION,
 		Settings::WEBHOOK_SECRET_OPTION,
 		Price_Book::OPTION,
+		Price_Book::LAST_VALID_OPTION,
 		Schema::VERSION_OPTION,
 	);
 
