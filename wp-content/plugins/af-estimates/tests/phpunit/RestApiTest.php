@@ -266,6 +266,7 @@ final class RestApiTest extends Test_Case {
 		$this->assertSame( array( 'project_type', 'description', 'zip', 'email', 'consent' ), array_keys( $data['data']['params'] ) );
 		$this->assertSame( "Add a little more: what's changing and roughly how big the room is.", $data['data']['params']['description'] );
 		$this->assertSame( 'Enter an email address like name@example.com.', $data['data']['params']['email'] );
+		$this->assertSame( 'Check the box so we can send your description to our estimating assistant.', $data['data']['params']['consent'], 'Matches the form\'s own message.' );
 		$this->assertSame( 0, self::lead_count() );
 		$this->assertCount( 0, $this->api_calls );
 	}

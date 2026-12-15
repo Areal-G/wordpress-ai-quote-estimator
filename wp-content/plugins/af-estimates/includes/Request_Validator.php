@@ -118,7 +118,7 @@ final class Request_Validator {
 		}
 
 		if ( true !== $this->boolean( $params['consent'] ?? null ) ) {
-			$errors['consent'] = __( 'Tick the box so we can send your description to our estimating assistant.', 'af-estimates' );
+			$errors['consent'] = __( 'Check the box so we can send your description to our estimating assistant.', 'af-estimates' );
 		}
 
 		if ( array() !== $errors || null === $project_type || null === $home_built || null === $start || null === $finish ) {
