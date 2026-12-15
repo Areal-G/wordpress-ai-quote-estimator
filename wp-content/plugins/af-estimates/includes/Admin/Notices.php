@@ -12,11 +12,17 @@ namespace AlderFinch\Estimates\Admin;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Carries a message across the redirect that follows every form post, for the current user only.
+ * Carries a message across the redirect that follows every form post, for the current user only. Kept in user meta
+ * rather than a transient, so uninstalling can remove it even when an object cache holds transients.
  */
 final class Notices {
 
-	private const PREFIX = 'af_estimates_notices_';
+	public const META = 'af_estimates_notices';
+
+	/**
+	 * Notices older than this are dropped unseen.
+	 */
+	private const LIFETIME = 5 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Tags allowed in a notice.
@@ -42,7 +48,14 @@ final class Notices {
 			'html' => $html,
 		);
 
-		set_transient( self::key(), $notices, 5 * MINUTE_IN_SECONDS );
+		update_user_meta(
+			get_current_user_id(),
+			self::META,
+			array(
+				'time'    => time(),
+				'notices' => $notices,
+			)
+		);
 	}
 
 	/**
@@ -50,8 +63,11 @@ final class Notices {
 	 */
 	public static function render(): void {
 		$notices = self::stored();
+		$user_id = get_current_user_id();
 
-		delete_transient( self::key() );
+		if ( $user_id > 0 ) {
+			delete_user_meta( $user_id, self::META );
+		}
 
 		foreach ( $notices as $notice ) {
 			$role = 'error' === $notice['type'] ? 'alert' : 'status';
@@ -72,10 +88,14 @@ final class Notices {
 	 * @return list<array{type: string, html: string}>
 	 */
 	private static function stored(): array {
-		$stored  = get_transient( self::key() );
+		$stored  = get_user_meta( get_current_user_id(), self::META, true );
 		$notices = array();
 
-		foreach ( is_array( $stored ) ? $stored : array() as $notice ) {
+		if ( ! is_array( $stored ) || ! is_array( $stored['notices'] ?? null ) || (int) ( $stored['time'] ?? 0 ) < time() - self::LIFETIME ) {
+			return array();
+		}
+
+		foreach ( $stored['notices'] as $notice ) {
 			if ( is_array( $notice ) && is_string( $notice['type'] ?? null ) && is_string( $notice['html'] ?? null ) ) {
 				$notices[] = array(
 					'type' => $notice['type'],
@@ -85,12 +105,5 @@ final class Notices {
 		}
 
 		return $notices;
-	}
-
-	/**
-	 * The transient for the current user.
-	 */
-	private static function key(): string {
-		return self::PREFIX . get_current_user_id();
 	}
 }

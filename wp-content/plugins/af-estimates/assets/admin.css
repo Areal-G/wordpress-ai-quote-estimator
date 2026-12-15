@@ -50,6 +50,13 @@
 	color: #b32d2e;
 }
 
+/* Row actions that change a lead are buttons; they read like the links beside them. */
+.af-admin .row-actions .button-link {
+	font-size: inherit;
+	line-height: inherit;
+	vertical-align: baseline;
+}
+
 .af-admin .af-button-danger,
 .af-admin .af-button-danger:hover,
 .af-admin .af-button-danger:focus {

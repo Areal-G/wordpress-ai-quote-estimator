@@ -86,9 +86,8 @@ final class Lead_Page {
 						' · ',
 						array(
 							$book->project_type_label( $lead['project_type'] ),
-							$lead['reference'],
 							/* translators: %s: date and time. */
-							sprintf( __( 'received %s', 'af-estimates' ), wp_date( 'j M Y, ' . (string) get_option( 'time_format' ), $received ) ),
+							sprintf( __( 'received %s', 'af-estimates' ), wp_date( 'M j, Y, ' . (string) get_option( 'time_format' ), $received ) ),
 						)
 					)
 				);
@@ -365,7 +364,7 @@ final class Lead_Page {
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<input type="hidden" name="action" value="<?php echo esc_attr( Lead_Actions::RESEND_NOW ); ?>">
 						<input type="hidden" name="lead" value="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-						<?php wp_nonce_field( Lead_Actions::RESEND_NOW ); ?>
+						<?php wp_nonce_field( Lead_Actions::nonce_action( Lead_Actions::RESEND_NOW, $lead['id'] ) ); ?>
 						<button type="submit" class="button"><?php esc_html_e( 'Resend now', 'af-estimates' ); ?></button>
 					</form>
 				<?php endif; ?>
@@ -394,7 +393,7 @@ final class Lead_Page {
 									: sprintf( __( 'No answer: %s', 'af-estimates' ), (string) ( $event['data']['error'] ?? '' ) );
 								?>
 								<tr>
-									<td><?php echo esc_html( (string) wp_date( 'j M, ' . (string) get_option( 'time_format' ), (int) strtotime( $event['created_at'] . ' UTC' ) ) ); ?></td>
+									<td><?php echo esc_html( (string) wp_date( 'M j, ' . (string) get_option( 'time_format' ), (int) strtotime( $event['created_at'] . ' UTC' ) ) ); ?></td>
 									<td><code class="af-break"><?php echo esc_html( (string) ( $event['data']['url'] ?? '' ) ); ?></code></td>
 									<td class="<?php echo esc_attr( $status >= 200 && $status < 300 ? 'af-webhook--ok' : 'af-webhook--failed' ); ?>"><?php echo esc_html( $result ); ?></td>
 									<?php /* translators: %s: milliseconds. */ ?>
@@ -502,7 +501,7 @@ final class Lead_Page {
 			<form class="af-box__body af-stack" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( Lead_Actions::SAVE ); ?>">
 				<input type="hidden" name="lead" value="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-				<?php wp_nonce_field( Lead_Actions::SAVE ); ?>
+				<?php wp_nonce_field( Lead_Actions::nonce_action( Lead_Actions::SAVE, $lead['id'] ) ); ?>
 				<p>
 					<label for="af-lead-status"><?php esc_html_e( 'Where is this lead?', 'af-estimates' ); ?></label>
 					<select id="af-lead-status" name="status">
@@ -607,8 +606,8 @@ final class Lead_Page {
 			<h2 class="af-box__header" id="af-privacy-heading"><?php esc_html_e( 'Privacy', 'af-estimates' ); ?></h2>
 			<div class="af-box__body">
 				<?php /* translators: %s: date. */ ?>
-				<p><?php echo esc_html( sprintf( __( 'Kept until %s, then deleted.', 'af-estimates' ), wp_date( 'j M Y', $until ) ) ); ?></p>
-				<p><a href="<?php echo esc_url( Admin::action_url( Lead_Actions::EXPORT_DATA, array( 'lead' => $lead['id'] ) ) ); ?>"><?php esc_html_e( 'Export this person’s data', 'af-estimates' ); ?></a></p>
+				<p><?php echo esc_html( sprintf( __( 'Kept until %s, then deleted.', 'af-estimates' ), wp_date( 'M j, Y', $until ) ) ); ?></p>
+				<p><a href="<?php echo esc_url( Admin::action_url( Lead_Actions::EXPORT_DATA, array( 'lead' => $lead['id'] ), Lead_Actions::nonce_action( Lead_Actions::EXPORT_DATA, $lead['id'] ) ) ); ?>"><?php esc_html_e( 'Export this person’s data', 'af-estimates' ); ?></a></p>
 				<p>
 					<a class="af-delete-link" href="<?php echo esc_url( $delete ); ?>">
 						<?php esc_html_e( 'Delete lead', 'af-estimates' ); ?>
@@ -633,7 +632,7 @@ final class Lead_Page {
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( Lead_Actions::DELETE ); ?>">
 				<input type="hidden" name="lead" value="<?php echo esc_attr( (string) $lead['id'] ); ?>">
-				<?php wp_nonce_field( Lead_Actions::DELETE ); ?>
+				<?php wp_nonce_field( Lead_Actions::nonce_action( Lead_Actions::DELETE, $lead['id'] ) ); ?>
 				<p>
 					<button type="submit" class="button button-primary af-button-danger"><?php esc_html_e( 'Delete lead', 'af-estimates' ); ?></button>
 					<a class="button" href="<?php echo esc_url( Lead_Actions::lead_url( $lead['id'] ) ); ?>"><?php esc_html_e( 'Keep it', 'af-estimates' ); ?></a>
