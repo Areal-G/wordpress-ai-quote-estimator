@@ -12,6 +12,7 @@ namespace AlderFinch\Estimates\Admin;
 use AlderFinch\Estimates\Ai\Models;
 use AlderFinch\Estimates\Money;
 use AlderFinch\Estimates\Plugin;
+use AlderFinch\Estimates\Secret_Box;
 use AlderFinch\Estimates\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -329,6 +330,11 @@ final class Settings_Page {
 		}
 
 		echo '<p class="description" id="af-api-key-description">' . wp_kses( __( 'Stored encrypted. You can also set <code>AF_ESTIMATES_API_KEY</code> in wp-config.php, which wins over this field.', 'af-estimates' ), array( 'code' => array() ) ) . '</p>';
+
+		if ( ! Secret_Box::salts_in_config() ) {
+			echo '<p class="af-field-warning">' . wp_kses( __( 'This site’s security keys aren’t set in wp-config.php, so WordPress keeps them in the database next to the encrypted key. Add them to wp-config.php, or set <code>AF_ESTIMATES_API_KEY</code> there instead.', 'af-estimates' ), array( 'code' => array() ) ) . '</p>';
+		}
+
 		$this->render_error( 'api_key' );
 	}
 

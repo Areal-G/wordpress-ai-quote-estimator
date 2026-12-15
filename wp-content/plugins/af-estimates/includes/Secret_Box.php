@@ -1,6 +1,6 @@
 <?php
 /**
- * Encryption for the stored API key.
+ * Encryption for the stored API key and webhook secret.
  *
  * @package AlderFinch\Estimates
  */
@@ -18,9 +18,19 @@ defined( 'ABSPATH' ) || exit;
 final class Secret_Box {
 
 	/**
+	 * Marks values encrypted with the keyed derivation. Values without it come from version 1 and stay readable.
+	 */
+	public const PREFIX = 'v2:';
+
+	/**
 	 * Separates this key from anything else derived from the same salts.
 	 */
-	private const CONTEXT = 'af-estimates|api-key|v1';
+	private const CONTEXT = 'af-estimates|secrets|v2';
+
+	/**
+	 * The version 1 context, kept to read values saved before the prefix existed.
+	 */
+	private const LEGACY_CONTEXT = 'af-estimates|api-key|v1';
 
 	/**
 	 * Secret the encryption key is derived from.
@@ -39,21 +49,42 @@ final class Secret_Box {
 	}
 
 	/**
-	 * A box keyed by the site's AUTH and SECURE_AUTH salts from wp-config.php.
+	 * A box keyed by the site's AUTH and SECURE_AUTH salts.
 	 */
 	public static function from_site_salts(): self {
 		return new self( wp_salt( 'auth' ) . wp_salt( 'secure_auth' ) );
 	}
 
 	/**
-	 * Encrypts a value. The result is base64 text: a random nonce followed by the ciphertext.
+	 * Whether the keys and salts the encryption key comes from are set in wp-config.php. Without them WordPress keeps
+	 * generated ones in the options table, next to the encrypted values, so a database dump would hold both.
+	 *
+	 * @param (\Closure(string): ?string)|null $lookup Reads a constant, null when it isn't defined. Defaults to constant().
+	 */
+	public static function salts_in_config( ?\Closure $lookup = null ): bool {
+		$lookup ??= static fn( string $name ): ?string => defined( $name ) ? (string) constant( $name ) : null;
+
+		foreach ( array( 'AUTH_KEY', 'AUTH_SALT', 'SECURE_AUTH_KEY', 'SECURE_AUTH_SALT' ) as $name ) {
+			$value = $lookup( $name );
+
+			// wp_salt() replaces the sample text from wp-config-sample.php with a generated salt kept in the database.
+			if ( null === $value || '' === $value || 'put your unique phrase here' === $value ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Encrypts a value. The result is "v2:" and base64 text: a random nonce followed by the ciphertext.
 	 *
 	 * @param string $plaintext Value to encrypt.
 	 */
 	public function encrypt( string $plaintext ): string {
 		$nonce = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
 
-		return base64_encode( $nonce . sodium_crypto_secretbox( $plaintext, $nonce, $this->key() ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary ciphertext stored as option text.
+		return self::PREFIX . base64_encode( $nonce . sodium_crypto_secretbox( $plaintext, $nonce, $this->key() ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Binary ciphertext stored as option text.
 	}
 
 	/**
@@ -63,7 +94,8 @@ final class Secret_Box {
 	 * @param string $encoded Value from encrypt().
 	 */
 	public function decrypt( string $encoded ): ?string {
-		$raw = base64_decode( $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Reverses encrypt().
+		$current = str_starts_with( $encoded, self::PREFIX );
+		$raw     = base64_decode( $current ? substr( $encoded, strlen( self::PREFIX ) ) : $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Reverses encrypt().
 
 		if ( false === $raw || strlen( $raw ) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ) {
 			return null;
@@ -72,16 +104,25 @@ final class Secret_Box {
 		$plaintext = sodium_crypto_secretbox_open(
 			substr( $raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ),
 			substr( $raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES ),
-			$this->key()
+			$current ? $this->key() : $this->legacy_key()
 		);
 
 		return false === $plaintext ? null : $plaintext;
 	}
 
 	/**
-	 * The 32-byte secretbox key.
+	 * The 32-byte secretbox key: the context hashed with the key material as the BLAKE2b key.
 	 */
 	private function key(): string {
-		return sodium_crypto_generichash( self::CONTEXT . $this->key_material, '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
+		$material = sodium_crypto_generichash( $this->key_material, '', SODIUM_CRYPTO_GENERICHASH_KEYBYTES_MAX );
+
+		return sodium_crypto_generichash( self::CONTEXT, $material, SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
+	}
+
+	/**
+	 * The version 1 key, an unkeyed hash of the context and the material.
+	 */
+	private function legacy_key(): string {
+		return sodium_crypto_generichash( self::LEGACY_CONTEXT . $this->key_material, '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
 	}
 }
