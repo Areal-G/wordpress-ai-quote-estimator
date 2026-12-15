@@ -64,7 +64,13 @@ services:
         ports:
             - '127.0.0.1:${WP_PORT:-8640}:80'
         environment: *wordpress-env
-        volumes: *wordpress-volumes
+        volumes:
+            - wordpress:/var/www/html
+            - ./docker/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+            - ./wp-content/themes/alder-finch:/var/www/html/wp-content/themes/alder-finch
+            - ./wp-content/plugins/af-estimates:/var/www/html/wp-content/plugins/af-estimates
+            # Browser caching for fonts, images, CSS and JS, as a production server would send.
+            - ./docker/wordpress/static-cache.conf:/etc/apache2/conf-enabled/alder-finch-static-cache.conf:ro
         healthcheck:
             test:
                 [
