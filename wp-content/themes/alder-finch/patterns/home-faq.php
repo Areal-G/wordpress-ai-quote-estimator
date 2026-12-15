@@ -31,7 +31,7 @@ defined( 'ABSPATH' ) || exit;
 			<!-- wp:paragraph {"className":"af-soft"} -->
 			<p class="af-soft">
 				<?php esc_html_e( 'Still unsure? Call', 'alder-finch' ); ?>
-				<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::PHONE ); ?></a>,
+				<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::phone() ); ?></a>,
 				<?php echo esc_html( Business::hours_sentence() ); ?>.
 			</p>
 			<!-- /wp:paragraph -->

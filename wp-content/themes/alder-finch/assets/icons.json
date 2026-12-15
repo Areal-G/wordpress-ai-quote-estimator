@@ -1,31 +1,81 @@
 {
 	"arrow": {
 		"viewBox": "0 0 16 16",
-		"elements": [{ "tag": "path", "d": "M3 8h10M9 4l4 4-4 4" }]
+		"elements": [
+			{
+				"tag": "path",
+				"d": "M3 8h10M9 4l4 4-4 4"
+			}
+		]
+	},
+	"building": {
+		"viewBox": "0 0 24 24",
+		"elements": [
+			{
+				"tag": "path",
+				"d": "M4 21h16"
+			},
+			{
+				"tag": "path",
+				"d": "M6 21V5l7-2v18"
+			},
+			{
+				"tag": "path",
+				"d": "M13 8h5v13"
+			},
+			{
+				"tag": "path",
+				"d": "M9 8h1M9 12h1M9 16h1M16 12h0.01M16 16h0.01"
+			}
+		]
 	},
 	"calendar": {
 		"viewBox": "0 0 24 24",
 		"elements": [
-			{ "tag": "path", "d": "M4 7h16v13H4zM8 3v4M16 3v4M4 11h16" }
+			{
+				"tag": "path",
+				"d": "M4 7h16v13H4zM8 3v4M16 3v4M4 11h16"
+			}
 		]
 	},
 	"check": {
 		"viewBox": "0 0 24 24",
-		"elements": [{ "tag": "path", "d": "m5 12.5 4.5 4.5L19 7" }]
+		"elements": [
+			{
+				"tag": "path",
+				"d": "m5 12.5 4.5 4.5L19 7"
+			}
+		]
 	},
 	"chevron": {
 		"viewBox": "0 0 12 12",
-		"elements": [{ "tag": "path", "d": "m3 4.5 3 3 3-3" }]
+		"elements": [
+			{
+				"tag": "path",
+				"d": "m3 4.5 3 3 3-3"
+			}
+		]
 	},
 	"close": {
 		"viewBox": "0 0 24 24",
-		"elements": [{ "tag": "path", "d": "M6 6l12 12M18 6 6 18" }]
+		"elements": [
+			{
+				"tag": "path",
+				"d": "M6 6l12 12M18 6 6 18"
+			}
+		]
 	},
 	"home": {
 		"viewBox": "0 0 24 24",
 		"elements": [
-			{ "tag": "path", "d": "M4 20h16M6 20V9l6-5 6 5v11" },
-			{ "tag": "path", "d": "M10 20v-6h4v6" }
+			{
+				"tag": "path",
+				"d": "M4 20h16M6 20V9l6-5 6 5v11"
+			},
+			{
+				"tag": "path",
+				"d": "M10 20v-6h4v6"
+			}
 		]
 	},
 	"logo": {
@@ -43,18 +93,35 @@
 				"d": "M8 18 17 10l9 8M11 16v9h12v-9",
 				"class": "af-mark__house"
 			},
-			{ "tag": "path", "d": "M15 25v-5h4v5", "class": "af-mark__door" }
+			{
+				"tag": "path",
+				"d": "M15 25v-5h4v5",
+				"class": "af-mark__door"
+			}
 		]
 	},
 	"menu": {
 		"viewBox": "0 0 24 24",
-		"elements": [{ "tag": "path", "d": "M4 7h16M4 12h16M4 17h16" }]
+		"elements": [
+			{
+				"tag": "path",
+				"d": "M4 7h16M4 12h16M4 17h16"
+			}
+		]
 	},
 	"person": {
 		"viewBox": "0 0 24 24",
 		"elements": [
-			{ "tag": "circle", "cx": "12", "cy": "8", "r": "4" },
-			{ "tag": "path", "d": "M4 21c1-4 4-6 8-6s7 2 8 6" }
+			{
+				"tag": "circle",
+				"cx": "12",
+				"cy": "8",
+				"r": "4"
+			},
+			{
+				"tag": "path",
+				"d": "M4 21c1-4 4-6 8-6s7 2 8 6"
+			}
 		]
 	},
 	"phone": {
@@ -73,7 +140,12 @@
 				"tag": "path",
 				"d": "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"
 			},
-			{ "tag": "circle", "cx": "12", "cy": "10", "r": "2.5" }
+			{
+				"tag": "circle",
+				"cx": "12",
+				"cy": "10",
+				"r": "2.5"
+			}
 		]
 	},
 	"shield": {
@@ -83,7 +155,10 @@
 				"tag": "path",
 				"d": "M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"
 			},
-			{ "tag": "path", "d": "m8.5 12 2.5 2.5 4.5-5" }
+			{
+				"tag": "path",
+				"d": "m8.5 12 2.5 2.5 4.5-5"
+			}
 		]
 	}
 }

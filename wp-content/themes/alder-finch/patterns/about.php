@@ -18,8 +18,8 @@ defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:group {"tagName":"section","align":"full","className":"af-section af-section--tight-top","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <section class="wp-block-group alignfull af-section af-section--tight-top">
-	<!-- wp:group {"className":"af-split","layout":{"type":"default"}} -->
-	<div class="wp-block-group af-split">
+	<!-- wp:group {"className":"af-split af-split--half","layout":{"type":"default"}} -->
+	<div class="wp-block-group af-split af-split--half">
 		<!-- wp:group {"className":"af-stack","layout":{"type":"default"}} -->
 		<div class="wp-block-group af-stack">
 			<!-- wp:paragraph {"className":"af-eyebrow"} -->
@@ -49,7 +49,7 @@ defined( 'ABSPATH' ) || exit;
 			<p class="af-eyebrow"><?php esc_html_e( 'How we work', 'alder-finch' ); ?></p>
 			<!-- /wp:paragraph -->
 			<!-- wp:heading -->
-			<h2 class="wp-block-heading"><?php esc_html_e( 'One person from first visit to handover', 'alder-finch' ); ?></h2>
+			<h2 class="wp-block-heading"><?php esc_html_e( 'One person from first visit to final walk-through', 'alder-finch' ); ?></h2>
 			<!-- /wp:heading -->
 		</div>
 		<!-- /wp:group -->
@@ -62,7 +62,7 @@ defined( 'ABSPATH' ) || exit;
 					sprintf(
 						/* translators: %s: name of the project lead. */
 						__( '%s leads our projects. The person who measures your kitchen is the one who writes the fixed price, orders the cabinets and walks you through the finished room.', 'alder-finch' ),
-						Business::PROJECT_LEAD
+						Business::project_lead()
 					)
 				);
 				?>
@@ -83,51 +83,87 @@ defined( 'ABSPATH' ) || exit;
 
 <!-- wp:group {"tagName":"section","align":"full","anchor":"visit","className":"af-section","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <section id="visit" class="wp-block-group alignfull af-section">
-	<!-- wp:group {"className":"af-panel af-split af-split--top","layout":{"type":"default"}} -->
-	<div class="wp-block-group af-panel af-split af-split--top">
+	<!-- wp:group {"className":"af-panel af-split af-split--half af-split--top","layout":{"type":"default"}} -->
+	<div class="wp-block-group af-panel af-split af-split--half af-split--top">
 		<!-- wp:group {"className":"af-stack","layout":{"type":"default"}} -->
 		<div class="wp-block-group af-stack">
 			<!-- wp:paragraph {"className":"af-eyebrow"} -->
 			<p class="af-eyebrow"><?php esc_html_e( 'Free site visit', 'alder-finch' ); ?></p>
 			<!-- /wp:paragraph -->
 			<!-- wp:heading -->
-			<h2 class="wp-block-heading"><?php esc_html_e( 'An hour at your home, then one fixed price', 'alder-finch' ); ?></h2>
+			<h2 class="wp-block-heading"><?php esc_html_e( 'Book your free site visit', 'alder-finch' ); ?></h2>
 			<!-- /wp:heading -->
 			<!-- wp:paragraph -->
-			<p><?php esc_html_e( 'Your project lead measures, takes photos and checks what the online estimate could not see: the wiring, the plumbing and what is behind the walls. You get the fixed price in writing within a week.', 'alder-finch' ); ?></p>
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %s: name of the project lead. */
+						__( '%s comes to your home for about an hour. It is free, and there is no obligation to go ahead. You get one fixed price in writing within a week.', 'alder-finch' ),
+						Business::project_lead()
+					)
+				);
+				?>
+			</p>
 			<!-- /wp:paragraph -->
-		</div>
-		<!-- /wp:group -->
-		<!-- wp:group {"className":"af-stack","layout":{"type":"default"}} -->
-		<div class="wp-block-group af-stack">
+			<!-- wp:heading {"level":3,"fontSize":"medium"} -->
+			<h3 class="wp-block-heading has-medium-font-size"><?php esc_html_e( 'What the visit covers', 'alder-finch' ); ?></h3>
+			<!-- /wp:heading -->
 			<!-- wp:list {"className":"af-checks"} -->
 			<ul class="wp-block-list af-checks">
 				<!-- wp:list-item -->
-				<li><?php esc_html_e( 'Usually within 5 working days of your estimate', 'alder-finch' ); ?></li>
+				<li><?php esc_html_e( 'Measuring the rooms and taking photos', 'alder-finch' ); ?></li>
 				<!-- /wp:list-item -->
 				<!-- wp:list-item -->
-				<li><?php esc_html_e( 'Weekdays 8 to 5, or an early evening if that suits you better', 'alder-finch' ); ?></li>
+				<li><?php esc_html_e( 'Checking what an online estimate cannot see: wiring, plumbing, venting and what is behind the walls', 'alder-finch' ); ?></li>
 				<!-- /wp:list-item -->
 				<!-- wp:list-item -->
-				<li><?php esc_html_e( 'No charge, and no obligation to go ahead', 'alder-finch' ); ?></li>
+				<li><?php esc_html_e( 'Talking through finishes, the schedule and living at home during the work', 'alder-finch' ); ?></li>
 				<!-- /wp:list-item -->
 			</ul>
 			<!-- /wp:list -->
+		</div>
+		<!-- /wp:group -->
+		<!-- wp:group {"className":"af-visit-book af-stack","layout":{"type":"default"}} -->
+		<div class="wp-block-group af-visit-book af-stack">
+			<!-- wp:heading {"level":3,"fontSize":"medium"} -->
+			<h3 class="wp-block-heading has-medium-font-size"><?php esc_html_e( 'Call or email to pick a day', 'alder-finch' ); ?></h3>
+			<!-- /wp:heading -->
+			<!-- wp:paragraph -->
+			<p><?php esc_html_e( 'Have your estimate reference (AF-…) handy. It is in the email we sent you, and it lets us bring your estimate to the visit.', 'alder-finch' ); ?></p>
+			<!-- /wp:paragraph -->
 			<!-- wp:buttons -->
 			<div class="wp-block-buttons">
 				<!-- wp:button -->
-				<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( Business::estimate_url() ); ?>"><?php esc_html_e( 'Start with an estimate', 'alder-finch' ); ?></a></div>
-				<!-- /wp:button -->
-				<!-- wp:button {"className":"is-style-outline"} -->
-				<div class="wp-block-button is-style-outline"><a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( Business::phone_href() ); ?>">
+				<div class="wp-block-button"><a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( Business::phone_href() ); ?>">
 					<?php
 					/* translators: %s: phone number. */
-					echo esc_html( sprintf( __( 'Call %s', 'alder-finch' ), Business::PHONE ) );
+					echo esc_html( sprintf( __( 'Call %s', 'alder-finch' ), Business::phone() ) );
 					?>
 				</a></div>
 				<!-- /wp:button -->
+				<!-- wp:button {"className":"is-style-outline"} -->
+				<div class="wp-block-button is-style-outline"><a class="wp-block-button__link wp-element-button" href="<?php echo esc_url( 'mailto:' . Business::email() . '?subject=' . rawurlencode( __( 'Site visit', 'alder-finch' ) ) ); ?>"><?php esc_html_e( 'Email us', 'alder-finch' ); ?></a></div>
+				<!-- /wp:button -->
 			</div>
 			<!-- /wp:buttons -->
+			<!-- wp:paragraph {"className":"af-muted"} -->
+			<p class="af-muted">
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: opening hours, for example "Mon–Fri 8 am–5 pm". 2: email address. */
+						__( 'Phones are answered %1$s. Visits are usually within 5 working days, and early evenings are possible. Email %2$s any time.', 'alder-finch' ),
+						Business::hours_label(),
+						Business::email()
+					)
+				);
+				?>
+			</p>
+			<!-- /wp:paragraph -->
+			<!-- wp:paragraph {"className":"af-muted"} -->
+			<p class="af-muted"><?php esc_html_e( 'No estimate yet?', 'alder-finch' ); ?> <a href="<?php echo esc_url( Business::estimate_url() ); ?>"><?php esc_html_e( 'Get a price range first', 'alder-finch' ); ?></a></p>
+			<!-- /wp:paragraph -->
 		</div>
 		<!-- /wp:group -->
 	</div>
@@ -152,13 +188,13 @@ defined( 'ABSPATH' ) || exit;
 		<!-- wp:group {"className":"af-stack af-soft","layout":{"type":"default"}} -->
 		<div class="wp-block-group af-stack af-soft">
 			<!-- wp:paragraph -->
-			<p><?php echo esc_html( implode( ', ', Business::AREAS_SERVED ) ); ?>.</p>
+			<p><?php echo esc_html( implode( ', ', Business::areas_served() ) ); ?>.</p>
 			<!-- /wp:paragraph -->
 			<!-- wp:paragraph -->
 			<p>
 				<?php echo esc_html( Business::address_line() ); ?><br>
-				<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::PHONE ); ?></a> ·
-				<a href="<?php echo esc_url( 'mailto:' . Business::EMAIL ); ?>"><?php echo esc_html( Business::EMAIL ); ?></a><br>
+				<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::phone() ); ?></a> ·
+				<a href="<?php echo esc_url( 'mailto:' . Business::email() ); ?>"><?php echo esc_html( Business::email() ); ?></a><br>
 				<?php echo esc_html( Business::hours_label() ); ?>
 			</p>
 			<!-- /wp:paragraph -->

@@ -35,8 +35,8 @@ defined( 'ABSPATH' ) || exit;
 		<!-- /wp:paragraph -->
 	</div>
 	<!-- /wp:group -->
-	<!-- wp:group {"className":"af-service-cards","layout":{"type":"default"}} -->
-	<div class="wp-block-group af-service-cards">
+	<!-- wp:group {"className":"af-service-cards af-service-cards--home","layout":{"type":"default"}} -->
+	<div class="wp-block-group af-service-cards af-service-cards--home">
 		<?php foreach ( Services::all() as $alder_finch_service ) : ?>
 			<!-- wp:group {"tagName":"article","className":"af-card","layout":{"type":"default"}} -->
 			<article class="wp-block-group af-card">
@@ -73,5 +73,9 @@ defined( 'ABSPATH' ) || exit;
 		<?php endforeach; ?>
 	</div>
 	<!-- /wp:group -->
+	<?php $alder_finch_last_service = Services::all()[2]; ?>
+	<!-- wp:paragraph {"className":"af-phone-only af-link-strong"} -->
+	<p class="af-phone-only af-link-strong"><a href="<?php echo esc_url( home_url( $alder_finch_last_service['path'] ) ); ?>"><?php echo esc_html( $alder_finch_last_service['title'] ); ?></a></p>
+	<!-- /wp:paragraph -->
 </section>
 <!-- /wp:group -->

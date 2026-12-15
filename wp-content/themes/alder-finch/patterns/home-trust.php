@@ -11,6 +11,7 @@
 
 declare( strict_types=1 );
 
+use AlderFinch\Theme\Business;
 use AlderFinch\Theme\Markup;
 
 defined( 'ABSPATH' ) || exit;
@@ -36,11 +37,11 @@ defined( 'ABSPATH' ) || exit;
 				array(
 					'icon'  => 'person',
 					'title' => __( 'One project lead', 'alder-finch' ),
-					'text'  => __( 'Same person, first visit to handover', 'alder-finch' ),
+					'text'  => __( 'Same person, first visit to final walk-through', 'alder-finch' ),
 				),
 				array(
-					'icon'  => 'check',
-					'title' => __( 'Licensed, bonded, insured', 'alder-finch' ),
+					'icon'  => 'building',
+					'title' => Business::license_label(),
 					'text'  => __( 'Washington general contractor', 'alder-finch' ),
 				),
 			),

@@ -42,8 +42,8 @@ if ( null === $alder_finch_service ) {
 ?>
 <!-- wp:group {"tagName":"section","align":"full","className":"af-section af-section--tight-top","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <section class="wp-block-group alignfull af-section af-section--tight-top">
-	<!-- wp:group {"className":"af-split","layout":{"type":"default"}} -->
-	<div class="wp-block-group af-split">
+	<!-- wp:group {"className":"af-split af-split--half","layout":{"type":"default"}} -->
+	<div class="wp-block-group af-split af-split--half">
 		<!-- wp:group {"className":"af-stack","layout":{"type":"default"}} -->
 		<div class="wp-block-group af-stack">
 			<!-- wp:paragraph {"className":"af-eyebrow"} -->
@@ -159,13 +159,13 @@ if ( null === $alder_finch_service ) {
 			<!-- wp:paragraph {"className":"af-muted"} -->
 			<p class="af-muted">
 				<?php esc_html_e( 'Rather talk?', 'alder-finch' ); ?>
-				<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::PHONE ); ?></a>,
+				<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::phone() ); ?></a>,
 				<?php echo esc_html( Business::hours_sentence() ); ?>.
 			</p>
 			<!-- /wp:paragraph -->
 		</div>
 		<!-- /wp:group -->
-		<?php echo Markup::estimate_request( 'compact' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Block comment with JSON-encoded attributes. ?>
+		<?php echo Markup::estimate_request( 'compact', array( $alder_finch_service['project_type'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Block comment with JSON-encoded attributes. ?>
 	</div>
 	<!-- /wp:group -->
 </section>
