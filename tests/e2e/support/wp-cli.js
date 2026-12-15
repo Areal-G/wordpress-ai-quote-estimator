@@ -118,14 +118,22 @@ export async function sendDueWebhooks() {
 	await wp('cron', 'event', 'run', WEBHOOK_RETRY_HOOK, '--due-now');
 }
 
+/**
+ * Sends the emails waiting for new leads. They are sent from WP-Cron right
+ * after the lead is saved; the cron container would send them within 30 s.
+ */
+export async function sendDueEmails() {
+	await wp('cron', 'event', 'run', 'af_estimates_send_emails', '--due-now');
+}
+
 /** Runs every scheduled webhook send, including retries due in minutes. */
 export async function runWebhookRetries() {
 	await wp('cron', 'event', 'run', WEBHOOK_RETRY_HOOK);
 }
 
 /**
- * Moves everything logged on a lead, its emails included, back in time, so a
- * limit that counts from the last email has passed.
+ * Moves a lead and everything logged on it, its emails included, back in
+ * time, so a limit that counts from the request or the last email has passed.
  *
  * @param {string} reference Lead reference, such as AF-2026-0042.
  * @param {number} minutes   How far back.
@@ -138,6 +146,7 @@ export async function backdateLeadEvents(reference, minutes) {
 		'global $wpdb;',
 		`$lead = ( new \\AlderFinch\\Estimates\\Data\\Lead_Repository() )->find_by_reference( '${reference}' );`,
 		`$wpdb->query( $wpdb->prepare( 'UPDATE ' . \\AlderFinch\\Estimates\\Data\\Schema::events_table() . ' SET created_at = %s WHERE lead_id = %d', gmdate( 'Y-m-d H:i:s', time() - ${minutes} * MINUTE_IN_SECONDS ), $lead['id'] ) );`,
+		`$wpdb->query( $wpdb->prepare( 'UPDATE ' . \\AlderFinch\\Estimates\\Data\\Schema::leads_table() . ' SET created_at = %s WHERE id = %d', gmdate( 'Y-m-d H:i:s', time() - ${minutes} * MINUTE_IN_SECONDS ), $lead['id'] ) );`,
 	].join(' ');
 	await wp('eval', php);
 }

@@ -80,6 +80,7 @@ final class Plugin {
 		add_action( 'init', array( $this, 'register_block' ) );
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 		add_action( Webhook_Dispatcher::HOOK, array( $this, 'run_webhook_attempt' ), 10, 2 );
+		add_action( Mailer::HOOK, array( $this, 'run_email_job' ), 10, 2 );
 		add_action( Retention::HOOK, array( $this, 'run_retention_purge' ) );
 		add_filter( 'wp_privacy_personal_data_exporters', array( $this, 'register_privacy_exporter' ) );
 		add_filter( 'wp_privacy_personal_data_erasers', array( $this, 'register_privacy_eraser' ) );
@@ -120,6 +121,20 @@ final class Plugin {
 	 */
 	public function run_webhook_attempt( int|string $lead_id, int|string $attempt = 1 ): void {
 		$this->webhooks()->attempt( (int) $lead_id, max( 1, (int) $attempt ) );
+	}
+
+	/**
+	 * WP-Cron callback that sends a new lead's emails.
+	 *
+	 * @param int|string $lead_id Lead id.
+	 * @param bool       $visitor Whether the visitor's email was allowed when the lead was saved.
+	 */
+	public function run_email_job( int|string $lead_id, bool $visitor = true ): void {
+		$lead = $this->leads()->find( (int) $lead_id );
+
+		if ( null !== $lead && 'not_a_job' !== $lead['status'] ) {
+			$this->mailer()->send_all( $lead, $visitor );
+		}
 	}
 
 	/**

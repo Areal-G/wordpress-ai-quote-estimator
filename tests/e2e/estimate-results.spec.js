@@ -134,7 +134,7 @@ test.describe('a priced estimate', () => {
 			return answer;
 		};
 
-		// The estimate itself was just emailed, which starts the 10 minutes.
+		// The request itself starts the 10 minutes: its email goes out right after.
 		const tooSoon = await emailed();
 		expect(tooSoon.status()).toBe(429);
 		await expect(

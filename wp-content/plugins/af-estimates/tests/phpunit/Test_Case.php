@@ -166,6 +166,32 @@ abstract class Test_Case extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Runs the email jobs WP-Cron has waiting, as the cron run started after a request would.
+	 */
+	protected function run_email_jobs(): void {
+		foreach ( (array) _get_cron_array() as $timestamp => $hooks ) {
+			foreach ( $hooks[ \AlderFinch\Estimates\Mailer::HOOK ] ?? array() as $event ) {
+				wp_unschedule_event( (int) $timestamp, \AlderFinch\Estimates\Mailer::HOOK, $event['args'] );
+				do_action_ref_array( \AlderFinch\Estimates\Mailer::HOOK, $event['args'] );
+			}
+		}
+	}
+
+	/**
+	 * Moves a lead and its history back in time.
+	 *
+	 * @param int $lead_id Lead id.
+	 * @param int $seconds How far back.
+	 */
+	protected static function backdate_lead( int $lead_id, int $seconds ): void {
+		global $wpdb;
+
+		$then = gmdate( 'Y-m-d H:i:s', time() - $seconds );
+		$wpdb->update( \AlderFinch\Estimates\Data\Schema::leads_table(), array( 'created_at' => $then ), array( 'id' => $lead_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test setup.
+		$wpdb->update( \AlderFinch\Estimates\Data\Schema::events_table(), array( 'created_at' => $then ), array( 'lead_id' => $lead_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test setup.
+	}
+
+	/**
 	 * A recorded Messages API answer as an HTTP response.
 	 *
 	 * @param string $fixture Fixture name, such as kitchen-galley.
