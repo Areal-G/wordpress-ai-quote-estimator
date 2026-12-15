@@ -54,7 +54,7 @@ final class Leads_Page {
 		$action = $table->current_action();
 
 		if ( false === $action || ! in_array( $action, array( 'mark_contacted', 'resend_webhook', 'delete' ), true ) ) {
-			wp_safe_redirect( Admin::url( Admin::LEADS_PAGE, self::list_args() ) );
+			wp_safe_redirect( Admin::url( Admin::LEADS_PAGE, rawurlencode_deep( self::list_args() ) ) );
 			exit;
 		}
 
@@ -95,7 +95,7 @@ final class Leads_Page {
 
 		Notices::add( esc_html( sprintf( $messages[ $action ], number_format_i18n( $done ) ) ) );
 
-		wp_safe_redirect( Admin::url( Admin::LEADS_PAGE, self::list_args() ) );
+		wp_safe_redirect( Admin::url( Admin::LEADS_PAGE, rawurlencode_deep( self::list_args() ) ) );
 		exit;
 	}
 
