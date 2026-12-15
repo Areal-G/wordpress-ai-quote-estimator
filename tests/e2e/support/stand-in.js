@@ -5,7 +5,8 @@
  */
 
 export const STAND_IN_URL =
-	process.env.AF_STAND_IN_URL || 'http://localhost:8641';
+	process.env.AF_STAND_IN_URL ||
+	`http://localhost:${process.env.STUB_PORT || 8641}`;
 
 const MESSAGES_PATH = '/v1/messages';
 
