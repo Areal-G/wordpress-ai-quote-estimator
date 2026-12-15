@@ -5,6 +5,7 @@ import { InspectorControls, useBlockProps } from '@wordpress/block-editor';
 import {
 	Button,
 	PanelBody,
+	SelectControl,
 	TextControl,
 	TextareaControl,
 	ToggleControl,
@@ -17,7 +18,8 @@ import { __, sprintf } from '@wordpress/i18n';
 import Icon from '../../shared/icon';
 import ItemActions from '../../shared/item-actions';
 import { formatShortRange } from '../../shared/money';
-import { moveItem, updateItem, withoutItem } from '../../shared/items';
+import { updateItem } from '../../shared/items';
+import useItemList from '../../shared/use-item-list';
 
 export const MAX_TIERS = 4;
 
@@ -43,6 +45,35 @@ export function toDollars(value) {
 }
 
 /**
+ * The services whose prices a block can follow, keyed by price-book project type, as the theme prints them for
+ * the editor: { kitchen: { title, prices: [ { low, high } ] } }.
+ *
+ * @return {Object} Services by project type.
+ */
+export function linkedServices() {
+	return window.alderFinchTierPrices ?? {};
+}
+
+/**
+ * The tiers with the linked service's prices put in, by position, the way AlderFinch\Theme\Tiers::for_block()
+ * does it in PHP. A tier the price book has no price for gets none, so it is not shown.
+ *
+ * @param {Object[]}    tiers   The block's tiers.
+ * @param {Object|null} service The linked service, or null.
+ * @return {Object[]} The tiers with their prices.
+ */
+export function withLinkedPrices(tiers, service) {
+	if (!service) {
+		return tiers;
+	}
+	return tiers.map((tier, index) => ({
+		...tier,
+		low: service.prices[index]?.low ?? 0,
+		high: service.prices[index]?.high ?? 0,
+	}));
+}
+
+/**
  * Whether a tier will show on the site: the same rule as AlderFinch\Theme\Tiers::valid() in PHP.
  *
  * @param {Object} tier A tier.
@@ -50,7 +81,7 @@ export function toDollars(value) {
  */
 export function isShown(tier) {
 	return (
-		tier.name.trim() !== '' &&
+		(tier.name ?? '').trim() !== '' &&
 		Number.isInteger(tier.low) &&
 		Number.isInteger(tier.high) &&
 		tier.low > 0 &&
@@ -82,11 +113,11 @@ export function setFeatured(tiers, index, featured) {
  * @return {Element} The editor.
  */
 export default function Edit({ attributes, setAttributes }) {
-	const { service, badge, tiers } = attributes;
-	const shown = tiers.filter(isShown);
-	const blockProps = useBlockProps({
-		className: `has-${shown.length}-tiers`,
-	});
+	const { service, projectType, badge, tiers } = attributes;
+	const services = linkedServices();
+	const linked = services[projectType] ?? null;
+	const priced = withLinkedPrices(tiers, linked);
+	const shown = priced.filter(isShown);
 	const setTiers = (next) => setAttributes({ tiers: next });
 	const change = (index, changes) =>
 		setTiers(updateItem(tiers, index, changes));
@@ -94,6 +125,28 @@ export default function Edit({ attributes, setAttributes }) {
 		tier.name ||
 		/* translators: %d: position of the tier. */
 		sprintf(__('Tier %d', 'alder-finch'), index + 1);
+	const list = useItemList(tiers, setTiers, { nameOf, newItem: NEW_TIER });
+	const blockProps = useBlockProps({
+		ref: list.canvasRef,
+		className: `has-${shown.length}-tiers`,
+	});
+	const priceOptions = [
+		{ value: '', label: __('Typed in for each tier', 'alder-finch') },
+		...Object.entries(services).map(([value, linkedService]) => ({
+			value,
+			label: sprintf(
+				/* translators: %s: service name. */
+				__('Price book: %s', 'alder-finch'),
+				linkedService.title
+			),
+		})),
+	];
+	if (projectType && !linked) {
+		priceOptions.push({
+			value: projectType,
+			label: __('A service this site no longer has', 'alder-finch'),
+		});
+	}
 
 	return (
 		<>
@@ -110,6 +163,27 @@ export default function Edit({ attributes, setAttributes }) {
 						value={service}
 						onChange={(value) => setAttributes({ service: value })}
 					/>
+					<SelectControl
+						__next40pxDefaultSize
+						__nextHasNoMarginBottom
+						label={__('Prices', 'alder-finch')}
+						help={
+							linked
+								? __(
+										'Each tier takes its price from the price book, in order. Change prices under Estimates › Price book.',
+										'alder-finch'
+									)
+								: __(
+										'Set a price range on each tier below.',
+										'alder-finch'
+									)
+						}
+						value={projectType}
+						options={priceOptions}
+						onChange={(value) =>
+							setAttributes({ projectType: value })
+						}
+					/>
 					<TextControl
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom
@@ -119,87 +193,133 @@ export default function Edit({ attributes, setAttributes }) {
 						onChange={(value) => setAttributes({ badge: value })}
 					/>
 				</PanelBody>
-				{tiers.map((tier, index) => (
-					<PanelBody
-						key={index}
-						title={nameOf(tier, index)}
-						initialOpen={false}
-					>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('Name', 'alder-finch')}
-							value={tier.name}
-							onChange={(name) => change(index, { name })}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('From (whole dollars)', 'alder-finch')}
-							inputMode="numeric"
-							value={String(tier.low)}
-							onChange={(value) =>
-								change(index, { low: toDollars(value) })
-							}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('To (whole dollars)', 'alder-finch')}
-							inputMode="numeric"
-							value={String(tier.high)}
-							onChange={(value) =>
-								change(index, { high: toDollars(value) })
-							}
-						/>
-						<TextareaControl
-							__nextHasNoMarginBottom
-							label={__('What it means', 'alder-finch')}
-							value={tier.summary}
-							onChange={(summary) => change(index, { summary })}
-						/>
-						<TextareaControl
-							__nextHasNoMarginBottom
-							label={__('Included', 'alder-finch')}
-							help={__('One item per line.', 'alder-finch')}
-							value={tier.features.join('\n')}
-							onChange={(value) =>
-								change(index, { features: value.split('\n') })
-							}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('Time on site', 'alder-finch')}
-							value={tier.duration}
-							onChange={(duration) => change(index, { duration })}
-						/>
-						<ToggleControl
-							__nextHasNoMarginBottom
-							label={__('Featured', 'alder-finch')}
-							checked={tier.featured}
-							onChange={(featured) =>
-								setTiers(setFeatured(tiers, index, featured))
-							}
-						/>
-						<ItemActions
-							index={index}
-							count={tiers.length}
-							label={nameOf(tier, index)}
-							onMove={(to) =>
-								setTiers(moveItem(tiers, index, to))
-							}
-							onDelete={() => setTiers(withoutItem(tiers, index))}
-						/>
-					</PanelBody>
-				))}
+				<div ref={list.containerRef}>
+					{tiers.map((tier, index) => (
+						<div key={list.keys[index]} {...list.rowProps(index)}>
+							<PanelBody
+								title={nameOf(tier, index)}
+								initialOpen={false}
+							>
+								<TextControl
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+									label={__('Name', 'alder-finch')}
+									value={tier.name}
+									onChange={(name) => change(index, { name })}
+								/>
+								{linked ? (
+									<p className="alder-finch-editor-note">
+										{isShown(priced[index])
+											? sprintf(
+													/* translators: %s: price range, for example "$18k–$30k". */
+													__(
+														'Price from the price book: %s',
+														'alder-finch'
+													),
+													formatShortRange(
+														priced[index].low,
+														priced[index].high
+													)
+												)
+											: __(
+													'The price book has no price for this tier, so it is not shown on the site.',
+													'alder-finch'
+												)}
+									</p>
+								) : (
+									<>
+										<TextControl
+											__next40pxDefaultSize
+											__nextHasNoMarginBottom
+											label={__(
+												'From (whole dollars)',
+												'alder-finch'
+											)}
+											inputMode="numeric"
+											value={String(tier.low ?? 0)}
+											onChange={(value) =>
+												change(index, {
+													low: toDollars(value),
+												})
+											}
+										/>
+										<TextControl
+											__next40pxDefaultSize
+											__nextHasNoMarginBottom
+											label={__(
+												'To (whole dollars)',
+												'alder-finch'
+											)}
+											inputMode="numeric"
+											value={String(tier.high ?? 0)}
+											onChange={(value) =>
+												change(index, {
+													high: toDollars(value),
+												})
+											}
+										/>
+									</>
+								)}
+								<TextareaControl
+									__nextHasNoMarginBottom
+									label={__('What it means', 'alder-finch')}
+									value={tier.summary}
+									onChange={(summary) =>
+										change(index, { summary })
+									}
+								/>
+								<TextareaControl
+									__nextHasNoMarginBottom
+									label={__('Included', 'alder-finch')}
+									help={__(
+										'One item per line.',
+										'alder-finch'
+									)}
+									value={tier.features.join('\n')}
+									onChange={(value) =>
+										change(index, {
+											features: value.split('\n'),
+										})
+									}
+								/>
+								<TextControl
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+									label={__('Time on site', 'alder-finch')}
+									value={tier.duration}
+									onChange={(duration) =>
+										change(index, { duration })
+									}
+								/>
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={__('Featured', 'alder-finch')}
+									checked={tier.featured}
+									onChange={(featured) =>
+										setTiers(
+											setFeatured(tiers, index, featured)
+										)
+									}
+								/>
+								<ItemActions
+									index={index}
+									count={tiers.length}
+									label={nameOf(tier, index)}
+									onMove={(to, action) =>
+										list.move(index, to, action)
+									}
+									onDelete={() => list.remove(index)}
+								/>
+							</PanelBody>
+						</div>
+					))}
+				</div>
 				{tiers.length < MAX_TIERS && (
 					<PanelBody>
 						<Button
 							variant="secondary"
-							onClick={() =>
-								setTiers([...tiers, { ...NEW_TIER }])
-							}
+							data-af-add
+							onClick={() => list.add()}
 						>
 							{__('Add a tier', 'alder-finch')}
 						</Button>
@@ -215,9 +335,9 @@ export default function Edit({ attributes, setAttributes }) {
 						)}
 					</p>
 				)}
-				{shown.map((tier, index) => (
+				{shown.map((tier) => (
 					<article
-						key={index}
+						key={list.keys[priced.indexOf(tier)]}
 						className={`wp-block-alder-finch-price-tiers__tier${
 							tier.featured ? ' is-featured' : ''
 						}`}

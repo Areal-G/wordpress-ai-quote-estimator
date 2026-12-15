@@ -4,13 +4,17 @@
 	"name": "alder-finch/price-tiers",
 	"version": "1.0.0",
 	"title": "Price tiers",
-	"category": "design",
+	"category": "alder-finch",
 	"icon": "money-alt",
-	"description": "Two to four levels of work for one service, each with a price range, what is included and time on site. Each tier is also published as an offer in the page's structured data.",
+	"description": "Two to four levels of work for one service, each with a price range, what is included and time on site. Linked to a service, the prices come from the price book. Each tier is also published as an offer in the page's structured data.",
 	"keywords": ["price", "tiers", "cost"],
 	"textdomain": "alder-finch",
 	"attributes": {
 		"service": {
+			"type": "string",
+			"default": ""
+		},
+		"projectType": {
 			"type": "string",
 			"default": ""
 		},

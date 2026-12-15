@@ -50,11 +50,20 @@ final class Service_Schema {
 			'url'         => $url,
 			'provider'    => array( '@id' => $business_id ),
 			'areaServed'  => array_map(
-				static fn( string $city ): string => $city . ', ' . Business::REGION,
-				Business::AREAS_SERVED
+				static fn( string $city ): string => $city . ', ' . Business::region(),
+				Business::areas_served()
 			),
 			'offers'      => $offers,
 		);
+	}
+
+	/**
+	 * The @id of the Service described on a service page.
+	 *
+	 * @param string $page_url URL of the service's page.
+	 */
+	public static function id( string $page_url ): string {
+		return $page_url . '#service';
 	}
 
 	/**

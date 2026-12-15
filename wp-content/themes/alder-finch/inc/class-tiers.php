@@ -17,8 +17,55 @@ defined( 'ABSPATH' ) || exit;
  * so a page never shows a price that its structured data leaves out, or the other way round.
  *
  * @phpstan-type CleanTier array{name: string, low: int, high: int, summary: string, features: list<string>, duration: string, featured: bool}
+ * @phpstan-import-type Service from Services
  */
 final class Tiers {
+
+	/**
+	 * The tiers a price-tiers block shows. A block linked to a project type takes each tier's low and high from
+	 * that service's prices (the price book, or the theme's fallback), by position, so the page never keeps its
+	 * own copy of a price. A block without one uses the prices typed into it.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @return list<CleanTier>
+	 */
+	public static function for_block( array $attributes ): array {
+		$tiers   = is_array( $attributes['tiers'] ?? null ) ? $attributes['tiers'] : array();
+		$service = self::linked_service( $attributes );
+		if ( null === $service ) {
+			return self::valid( $tiers );
+		}
+
+		$priced = array();
+		foreach ( array_values( $tiers ) as $index => $tier ) {
+			$price = $service['tiers'][ $index ] ?? null;
+			if ( ! is_array( $tier ) || null === $price ) {
+				continue;
+			}
+			$priced[] = array_merge(
+				$tier,
+				array(
+					'low'  => $price['low'],
+					'high' => $price['high'],
+				)
+			);
+		}
+
+		return self::valid( $priced );
+	}
+
+	/**
+	 * The service a block's projectType names, if it names one the site has.
+	 *
+	 * @param array<string, mixed> $attributes Block attributes.
+	 * @return array<string, mixed>|null
+	 * @phpstan-return Service|null
+	 */
+	public static function linked_service( array $attributes ): ?array {
+		$type = $attributes['projectType'] ?? '';
+
+		return is_string( $type ) && '' !== $type ? Services::for_project_type( $type ) : null;
+	}
 
 	/**
 	 * The usable tiers, trimmed and typed, in their original order.

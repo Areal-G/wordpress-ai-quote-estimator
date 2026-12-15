@@ -29,34 +29,34 @@ final class Business_Schema {
 		return array(
 			'@type'                     => 'HomeAndConstructionBusiness',
 			'@id'                       => self::id( $home_url ),
-			'name'                      => Business::NAME,
+			'name'                      => Business::name(),
 			'url'                       => $home_url,
-			'telephone'                 => Business::PHONE_E164,
-			'email'                     => Business::EMAIL,
+			'telephone'                 => Business::phone_e164(),
+			'email'                     => Business::email(),
 			'logo'                      => $logo_url,
 			'image'                     => $image_url,
 			'priceRange'                => Money::full_range( $price_span['low'], $price_span['high'] ),
 			'address'                   => array(
 				'@type'           => 'PostalAddress',
-				'streetAddress'   => Business::STREET,
-				'addressLocality' => Business::CITY,
-				'addressRegion'   => Business::REGION,
-				'postalCode'      => Business::POSTCODE,
-				'addressCountry'  => Business::COUNTRY,
+				'streetAddress'   => Business::street(),
+				'addressLocality' => Business::city(),
+				'addressRegion'   => Business::region(),
+				'postalCode'      => Business::zip(),
+				'addressCountry'  => Business::country(),
 			),
 			'areaServed'                => array_map(
 				static fn( string $city ): array => array(
 					'@type' => 'City',
-					'name'  => $city . ', ' . Business::REGION,
+					'name'  => $city . ', ' . Business::region(),
 				),
-				Business::AREAS_SERVED
+				Business::areas_served()
 			),
 			'openingHoursSpecification' => array(
 				array(
 					'@type'     => 'OpeningHoursSpecification',
-					'dayOfWeek' => Business::OPEN_DAYS,
-					'opens'     => Business::OPENS,
-					'closes'    => Business::CLOSES,
+					'dayOfWeek' => Business::open_days(),
+					'opens'     => Business::opens(),
+					'closes'    => Business::closes(),
 				),
 			),
 		);
