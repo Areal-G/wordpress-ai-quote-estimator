@@ -269,6 +269,12 @@ final class ClaudeClientTest extends Test_Case {
 			'no_text'        => self::http_answer( 200, 'OK', (string) wp_json_encode( array_merge( self::fixture( 'refusal' ), array( 'stop_reason' => 'end_turn' ) ) ) ),
 		);
 
+		if ( 'timeout' === $kind ) {
+			// A timeout is a failure that took about the whole allowed time; a one-second limit keeps the test short.
+			add_filter( 'af_estimates_api_timeout', static fn(): int => 1 );
+			add_filter( 'pre_http_request', array( $this, 'wait_a_second' ), 1 );
+		}
+
 		$this->api_answers = array( $answers[ $kind ] );
 		$result            = $this->estimate();
 
@@ -276,6 +282,34 @@ final class ClaudeClientTest extends Test_Case {
 		$this->assertNull( $result->checked() );
 		$this->assertSame( $expected[ $kind ], $result->error() );
 		$this->assertCount( 1, $this->api_calls, 'One request, no retries.' );
+	}
+
+	/**
+	 * Lets the request use up a one-second limit before the queued answer is given.
+	 *
+	 * @param false|array<mixed>|\WP_Error $pre Answer so far.
+	 * @return false|array<mixed>|\WP_Error
+	 */
+	public function wait_a_second( mixed $pre ): mixed {
+		usleep( 950000 );
+
+		return $pre;
+	}
+
+	public function test_a_quick_failure_is_a_connection_error_whatever_its_wording(): void {
+		$this->api_answers = array( new \WP_Error( 'http_request_failed', 'cURL error 28: Connection timed out after 2 milliseconds' ) );
+
+		$this->assertSame( Claude_Result::CONNECTION, $this->estimate()->error() );
+	}
+
+	public function test_the_request_timeout_can_be_changed(): void {
+		add_filter( 'af_estimates_api_timeout', static fn(): int => 30 );
+
+		$this->assertSame( 30, $this->kitchen_http_request()['args']['timeout'] );
+
+		add_filter( 'af_estimates_api_timeout', static fn(): int => 0, 20 );
+
+		$this->assertSame( 1, $this->kitchen_http_request()['args']['timeout'], 'At least one second.' );
 	}
 
 	public function test_http_errors_keep_the_status_and_request_id(): void {
