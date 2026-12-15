@@ -4,7 +4,7 @@
  * Settings (environment):
  * - PORT: where to listen (8641).
  * - FIXTURES_DIR: recorded Messages API answers (the plugin's tests/fixtures/claude).
- * - WEBHOOK_SECRET: the shared secret the plugin sends; also the HMAC key of X-Signature.
+ * - WEBHOOK_SECRET: the shared secret: compared with X-Webhook-Secret, or the HMAC key of X-Signature.
  * - RESPONSE_DELAY_MS: wait before each answer, so the working state is visible (1500).
  * - SLOW_DELAY_MS: wait in "slow" mode, longer than the plugin's 60 second timeout (65000).
  */

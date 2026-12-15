@@ -1,5 +1,10 @@
 /**
- * The n8n side of the stand-in: the lead qualifier's intake checks (shared secret, signature, field rules).
+ * The n8n side of the stand-in: the lead qualifier's intake checks (shared secret or signature, field rules).
+ *
+ * The plugin proves a lead is its own in one of two ways, and this server accepts either:
+ * - signed: `X-Webhook-Timestamp` and `X-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">`, with the
+ *   timestamp no more than five minutes from now, so a captured request cannot be replayed later;
+ * - header: `X-Webhook-Secret`, the secret itself, as n8n's Header Auth credential checks it.
  *
  * The field rules follow `src/validate-lead.js` in the n8n AI lead qualifier, so a lead this server accepts is one
  * the real intake accepts too.
@@ -35,14 +40,18 @@ function sameText(given, expected) {
 	return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** How far a signed timestamp may be from now, in seconds. */
+export const TIMESTAMP_TOLERANCE = 300;
+
 /**
- * @param {string} body   Raw request body.
- * @param {string} secret Shared secret.
+ * @param {string}        body      Raw request body.
+ * @param {string}        secret    Shared secret.
+ * @param {string|number} timestamp The `X-Webhook-Timestamp` value.
  * @return {string} The `X-Signature` value the plugin should send.
  */
-export function signatureFor(body, secret) {
+export function signatureFor(body, secret, timestamp) {
 	return `sha256=${createHmac('sha256', secret)
-		.update(body, 'utf8')
+		.update(`${timestamp}.${body}`, 'utf8')
 		.digest('hex')}`;
 }
 
@@ -56,16 +65,36 @@ export function secretMatches(header, secret) {
 }
 
 /**
- * @param {unknown} header The `X-Signature` header.
- * @param {string}  body   Raw request body.
- * @param {string}  secret Shared secret.
- * @return {boolean} Whether the signature is the HMAC-SHA256 of the body.
+ * @param {unknown} signature The `X-Signature` header.
+ * @param {unknown} timestamp The `X-Webhook-Timestamp` header.
+ * @param {string}  body      Raw request body.
+ * @param {string}  secret    Shared secret.
+ * @param {number}  [now]     Current Unix time in seconds.
+ * @return {string} Empty when the signature is good, otherwise what is wrong.
  */
-export function signatureMatches(header, body, secret) {
-	return (
-		typeof header === 'string' &&
-		sameText(header.trim().toLowerCase(), signatureFor(body, secret))
-	);
+export function signatureProblem(
+	signature,
+	timestamp,
+	body,
+	secret,
+	now = Math.floor(Date.now() / 1000)
+) {
+	if (typeof timestamp !== 'string' || !/^\d{1,12}$/.test(timestamp)) {
+		return 'X-Webhook-Timestamp is missing';
+	}
+	if (Math.abs(now - Number(timestamp)) > TIMESTAMP_TOLERANCE) {
+		return 'X-Webhook-Timestamp is more than five minutes from now';
+	}
+	if (
+		typeof signature !== 'string' ||
+		!sameText(
+			signature.trim().toLowerCase(),
+			signatureFor(body, secret, timestamp)
+		)
+	) {
+		return 'X-Signature is not the HMAC-SHA256 of the timestamp and body';
+	}
+	return '';
 }
 
 /**

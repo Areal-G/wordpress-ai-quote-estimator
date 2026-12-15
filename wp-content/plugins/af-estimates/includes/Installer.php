@@ -31,6 +31,7 @@ final class Installer {
 	public const OPTIONS = array(
 		Settings::OPTION,
 		Settings::API_KEY_OPTION,
+		Settings::WEBHOOK_SECRET_OPTION,
 		Price_Book::OPTION,
 		Schema::VERSION_OPTION,
 	);
@@ -55,7 +56,28 @@ final class Installer {
 	public static function maybe_upgrade(): void {
 		if ( get_option( Schema::VERSION_OPTION ) !== Schema::VERSION ) {
 			self::create_tables();
+			self::encrypt_webhook_secret();
 		}
+	}
+
+	/**
+	 * Moves a webhook secret saved in plain text by an older version into its encrypted option. Those versions sent
+	 * the secret in X-Webhook-Secret, so the site keeps that mode until the owner switches to signed requests.
+	 */
+	public static function encrypt_webhook_secret(): void {
+		$stored = get_option( Settings::OPTION );
+
+		if ( ! is_array( $stored ) || ! array_key_exists( 'webhook_secret', $stored ) ) {
+			return;
+		}
+
+		$secret = is_string( $stored['webhook_secret'] ) ? $stored['webhook_secret'] : '';
+
+		if ( '' !== $secret && ! isset( $stored['webhook_auth'] ) ) {
+			$stored['webhook_auth'] = Settings::WEBHOOK_AUTH_HEADER;
+		}
+
+		update_option( Settings::OPTION, Plugin::instance()->settings()->store_secrets( $stored ) );
 	}
 
 	/**

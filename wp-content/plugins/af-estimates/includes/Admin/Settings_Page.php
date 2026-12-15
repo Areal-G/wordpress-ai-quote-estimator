@@ -100,14 +100,15 @@ final class Settings_Page {
 			wp_die( esc_html__( 'You are not allowed to manage estimates.', 'af-estimates' ), '', array( 'response' => 403 ) );
 		}
 
-		$settings = $this->plugin->settings();
-		$values   = $settings->all();
-		$name     = static fn( string $field ): string => Settings::OPTION . '[' . $field . ']';
+		$settings   = $this->plugin->settings();
+		$values     = $settings->all();
+		$name       = static fn( string $field ): string => Settings::OPTION . '[' . $field . ']';
+		$has_secret = '' !== $settings->webhook_secret();
 		?>
 		<div class="wrap af-admin af-settings">
 			<h1><?php esc_html_e( 'Estimate settings', 'af-estimates' ); ?></h1>
 			<?php
-			settings_errors();
+			$this->render_messages();
 			Notices::render();
 			?>
 
@@ -128,9 +129,9 @@ final class Settings_Page {
 					<tr>
 						<th scope="row"><label for="af-model"><?php esc_html_e( 'Model', 'af-estimates' ); ?></label></th>
 						<td>
-							<select id="af-model" name="<?php echo esc_attr( $name( 'model' ) ); ?>" aria-describedby="af-model-description">
+							<select id="af-model" name="<?php echo esc_attr( $name( 'model' ) ); ?>" <?php $this->describe( 'model', 'af-model-description' ); ?>>
 								<?php foreach ( Models::ids() as $model ) : ?>
-									<option value="<?php echo esc_attr( $model ); ?>" <?php selected( $values['model'], $model ); ?>><?php echo esc_html( $model . ' ' . Models::label( $model ) ); ?></option>
+									<option value="<?php echo esc_attr( $model ); ?>" <?php selected( $values['model'], $model ); ?>><?php echo esc_html( Models::label( $model ) ); ?></option>
 								<?php endforeach; ?>
 							</select>
 							<p class="description" id="af-model-description">
@@ -140,25 +141,28 @@ final class Settings_Page {
 								echo esc_html( null !== $cost ? sprintf( __( 'Each estimate costs %s with this model.', 'af-estimates' ), Money::cost( $cost ) ) : '' );
 								?>
 							</p>
+							<?php $this->render_error( 'model' ); ?>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="af-business"><?php esc_html_e( 'About your business', 'af-estimates' ); ?></label></th>
 						<td>
-							<textarea id="af-business" class="large-text" rows="4" name="<?php echo esc_attr( $name( 'business' ) ); ?>" maxlength="<?php echo esc_attr( (string) Settings::MAX_BUSINESS_LENGTH ); ?>" aria-describedby="af-business-description"><?php echo esc_textarea( $values['business'] ); ?></textarea>
+							<textarea id="af-business" class="large-text" rows="4" name="<?php echo esc_attr( $name( 'business' ) ); ?>" maxlength="<?php echo esc_attr( (string) Settings::MAX_BUSINESS_LENGTH ); ?>" <?php $this->describe( 'business', 'af-business-description' ); ?>><?php echo esc_textarea( $values['business'] ); ?></textarea>
 							<p class="description" id="af-business-description">
 								<?php
 								/* translators: %d: maximum number of characters. */
 								echo esc_html( sprintf( __( 'Read by the assistant before every estimate. It never sees your other site content. Up to %d characters.', 'af-estimates' ), Settings::MAX_BUSINESS_LENGTH ) );
 								?>
 							</p>
+							<?php $this->render_error( 'business' ); ?>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="af-service-area"><?php esc_html_e( 'Service area', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="text" id="af-service-area" class="regular-text" name="<?php echo esc_attr( $name( 'service_area' ) ); ?>" value="<?php echo esc_attr( Settings::format_service_area( $values['service_area'] ) ); ?>" aria-describedby="af-service-area-description">
+							<input type="text" id="af-service-area" class="regular-text" name="<?php echo esc_attr( $name( 'service_area' ) ); ?>" value="<?php echo esc_attr( Settings::format_service_area( $values['service_area'] ) ); ?>" <?php $this->describe( 'service_area', 'af-service-area-description' ); ?>>
 							<p class="description" id="af-service-area-description"><?php esc_html_e( 'ZIP prefixes, separated by commas. Requests from elsewhere are saved but not priced. Leave empty to price every ZIP.', 'af-estimates' ); ?></p>
+							<?php $this->render_error( 'service_area' ); ?>
 						</td>
 					</tr>
 				</table>
@@ -168,53 +172,81 @@ final class Settings_Page {
 					<tr>
 						<th scope="row"><label for="af-webhook-url"><?php esc_html_e( 'Webhook URL', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="url" id="af-webhook-url" class="regular-text code" name="<?php echo esc_attr( $name( 'webhook_url' ) ); ?>" value="<?php echo esc_attr( $values['webhook_url'] ); ?>" aria-describedby="af-webhook-url-description" placeholder="https://">
+							<input type="url" id="af-webhook-url" class="regular-text code" name="<?php echo esc_attr( $name( 'webhook_url' ) ); ?>" value="<?php echo esc_attr( $values['webhook_url'] ); ?>" <?php $this->describe( 'webhook_url', 'af-webhook-url-description' ); ?> placeholder="https://">
 							<p class="description" id="af-webhook-url-description"><?php esc_html_e( 'Works with the n8n AI lead qualifier, or any CRM that accepts JSON. Failed sends retry 5 times over 2 hours.', 'af-estimates' ); ?></p>
+							<?php $this->render_error( 'webhook_url' ); ?>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="af-webhook-secret"><?php esc_html_e( 'Shared secret', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="password" id="af-webhook-secret" class="regular-text code" name="<?php echo esc_attr( $name( 'webhook_secret' ) ); ?>" value="" autocomplete="new-password" aria-describedby="af-webhook-secret-description">
-							<button type="submit" form="af-test-lead-form" class="button"><?php esc_html_e( 'Send a test lead', 'af-estimates' ); ?></button>
-							<?php if ( '' !== $values['webhook_secret'] ) : ?>
-								<label class="af-inline-check"><input type="checkbox" name="<?php echo esc_attr( $name( 'clear_webhook_secret' ) ); ?>" value="1"> <?php esc_html_e( 'Remove the saved secret', 'af-estimates' ); ?></label>
-							<?php endif; ?>
+							<input type="password" id="af-webhook-secret" class="regular-text code" name="<?php echo esc_attr( $name( 'webhook_secret' ) ); ?>" value="" autocomplete="new-password" spellcheck="false" <?php $this->describe( 'webhook_secret', 'af-webhook-secret-description' ); ?>>
 							<p class="description" id="af-webhook-secret-description">
 								<?php
-								echo wp_kses(
-									'' !== $values['webhook_secret']
-										? __( 'A secret is saved; leave this empty to keep it. Sent as <code>X-Webhook-Secret</code>, plus an <code>X-Signature</code> HMAC of the body. The test lead uses the saved URL and secret.', 'af-estimates' )
-										: __( 'Sent as <code>X-Webhook-Secret</code>, plus an <code>X-Signature</code> HMAC of the body. The test lead uses the saved URL and secret.', 'af-estimates' ),
-									array( 'code' => array() )
+								echo esc_html(
+									$has_secret
+										? __( 'A secret is saved and stored encrypted. Leave this empty to keep it.', 'af-estimates' )
+										: __( '8 to 200 characters, no spaces. Stored encrypted. Without one, leads are sent unsigned.', 'af-estimates' )
 								);
 								?>
 							</p>
+							<?php $this->render_error( 'webhook_secret' ); ?>
+							<?php if ( $has_secret ) : ?>
+								<p><label><input type="checkbox" name="<?php echo esc_attr( $name( 'clear_webhook_secret' ) ); ?>" value="1"> <?php esc_html_e( 'Remove the saved secret', 'af-estimates' ); ?></label></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="af-webhook-auth"><?php esc_html_e( 'How the webhook checks leads', 'af-estimates' ); ?></label></th>
+						<td>
+							<select id="af-webhook-auth" name="<?php echo esc_attr( $name( 'webhook_auth' ) ); ?>" <?php $this->describe( 'webhook_auth', 'af-webhook-auth-description' ); ?>>
+								<option value="<?php echo esc_attr( Settings::WEBHOOK_AUTH_SIGNED ); ?>" <?php selected( $values['webhook_auth'], Settings::WEBHOOK_AUTH_SIGNED ); ?>><?php esc_html_e( 'Signed (HMAC)', 'af-estimates' ); ?></option>
+								<option value="<?php echo esc_attr( Settings::WEBHOOK_AUTH_HEADER ); ?>" <?php selected( $values['webhook_auth'], Settings::WEBHOOK_AUTH_HEADER ); ?>><?php esc_html_e( 'Shared secret header (n8n Header Auth)', 'af-estimates' ); ?></option>
+							</select>
+							<p class="description" id="af-webhook-auth-description">
+								<?php
+								echo wp_kses(
+									__( '<strong>Signed</strong> sends <code>X-Webhook-Timestamp</code> and <code>X-Signature: sha256=…</code>, an HMAC-SHA256 of the timestamp, a dot and the body. The secret itself never leaves the site. <strong>Shared secret header</strong> sends the secret in <code>X-Webhook-Secret</code>, for n8n’s Header Auth credential, and only over https.', 'af-estimates' ),
+									array(
+										'code'   => array(),
+										'strong' => array(),
+									)
+								);
+								?>
+							</p>
+							<?php $this->render_error( 'webhook_auth' ); ?>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="af-notify-email"><?php esc_html_e( 'Email new leads to', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="email" id="af-notify-email" class="regular-text" name="<?php echo esc_attr( $name( 'notify_email' ) ); ?>" value="<?php echo esc_attr( $values['notify_email'] ); ?>" placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" aria-describedby="af-notify-email-description">
+							<input type="email" id="af-notify-email" class="regular-text" name="<?php echo esc_attr( $name( 'notify_email' ) ); ?>" value="<?php echo esc_attr( $values['notify_email'] ); ?>" placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" <?php $this->describe( 'notify_email', 'af-notify-email-description' ); ?>>
 							<p class="description" id="af-notify-email-description"><?php esc_html_e( 'Leave empty to use the site’s admin email.', 'af-estimates' ); ?></p>
+							<?php $this->render_error( 'notify_email' ); ?>
 						</td>
 					</tr>
 				</table>
+				<p class="af-test-lead">
+					<button type="submit" form="af-test-lead-form" class="button" aria-describedby="af-test-lead-description"><?php esc_html_e( 'Send a test lead', 'af-estimates' ); ?></button>
+					<span class="description" id="af-test-lead-description"><?php esc_html_e( 'Uses the saved URL and secret. Save changes first.', 'af-estimates' ); ?></span>
+				</p>
 
 				<h2><?php esc_html_e( 'On the estimate form', 'af-estimates' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="af-phone"><?php esc_html_e( 'Phone for visitors', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="tel" id="af-phone" class="regular-text" name="<?php echo esc_attr( $name( 'phone' ) ); ?>" value="<?php echo esc_attr( $values['phone'] ); ?>" aria-describedby="af-phone-description">
+							<input type="tel" id="af-phone" class="regular-text" name="<?php echo esc_attr( $name( 'phone' ) ); ?>" value="<?php echo esc_attr( $values['phone'] ); ?>" <?php $this->describe( 'phone', 'af-phone-description' ); ?>>
 							<p class="description" id="af-phone-description"><?php esc_html_e( 'Shown when the form can’t give an estimate, so visitors can call instead.', 'af-estimates' ); ?></p>
+							<?php $this->render_error( 'phone' ); ?>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="af-booking-url"><?php esc_html_e( 'Booking page', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="url" id="af-booking-url" class="regular-text code" name="<?php echo esc_attr( $name( 'booking_url' ) ); ?>" value="<?php echo esc_attr( $values['booking_url'] ); ?>" placeholder="<?php echo esc_attr( home_url( '/about/#visit' ) ); ?>" aria-describedby="af-booking-url-description">
+							<input type="url" id="af-booking-url" class="regular-text code" name="<?php echo esc_attr( $name( 'booking_url' ) ); ?>" value="<?php echo esc_attr( $values['booking_url'] ); ?>" placeholder="<?php echo esc_attr( home_url( '/about/#visit' ) ); ?>" <?php $this->describe( 'booking_url', 'af-booking-url-description' ); ?>>
 							<p class="description" id="af-booking-url-description"><?php esc_html_e( 'Where “Book a site visit” goes. Leave empty for the About page.', 'af-estimates' ); ?></p>
+							<?php $this->render_error( 'booking_url' ); ?>
 						</td>
 					</tr>
 				</table>
@@ -224,27 +256,30 @@ final class Settings_Page {
 					<tr>
 						<th scope="row"><label for="af-visitor-limit"><?php esc_html_e( 'Estimates per visitor', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="number" id="af-visitor-limit" class="small-text" min="1" max="100" step="1" name="<?php echo esc_attr( $name( 'visitor_limit' ) ); ?>" value="<?php echo esc_attr( (string) $values['visitor_limit'] ); ?>" aria-describedby="af-visitor-limit-unit">
+							<input type="number" id="af-visitor-limit" class="small-text" min="1" max="100" step="1" name="<?php echo esc_attr( $name( 'visitor_limit' ) ); ?>" value="<?php echo esc_attr( (string) $values['visitor_limit'] ); ?>" <?php $this->describe( 'visitor_limit', 'af-visitor-limit-unit' ); ?>>
 							<span id="af-visitor-limit-unit"><?php esc_html_e( 'per hour', 'af-estimates' ); ?></span>
+							<?php $this->render_error( 'visitor_limit' ); ?>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="af-site-limit"><?php esc_html_e( 'Estimates for the whole site', 'af-estimates' ); ?></label></th>
 						<td>
-							<input type="number" id="af-site-limit" class="small-text" min="1" max="10000" step="1" name="<?php echo esc_attr( $name( 'site_limit' ) ); ?>" value="<?php echo esc_attr( (string) $values['site_limit'] ); ?>" aria-describedby="af-site-limit-unit">
+							<input type="number" id="af-site-limit" class="small-text" min="1" max="10000" step="1" name="<?php echo esc_attr( $name( 'site_limit' ) ); ?>" value="<?php echo esc_attr( (string) $values['site_limit'] ); ?>" <?php $this->describe( 'site_limit', 'af-site-limit-unit' ); ?>>
 							<span id="af-site-limit-unit"><?php esc_html_e( 'per hour, then new requests are saved and priced by hand', 'af-estimates' ); ?></span>
+							<?php $this->render_error( 'site_limit' ); ?>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="af-retention"><?php esc_html_e( 'Keep leads for', 'af-estimates' ); ?></label></th>
+						<th scope="row"><label for="af-retention-months"><?php esc_html_e( 'Keep leads for', 'af-estimates' ); ?></label></th>
 						<td>
-							<select id="af-retention" name="<?php echo esc_attr( $name( 'retention_months' ) ); ?>" aria-describedby="af-retention-description">
+							<select id="af-retention-months" name="<?php echo esc_attr( $name( 'retention_months' ) ); ?>" <?php $this->describe( 'retention_months', 'af-retention-months-description' ); ?>>
 								<?php foreach ( Settings::RETENTION_CHOICES as $months ) : ?>
 									<?php /* translators: %d: number of months. */ ?>
 									<option value="<?php echo esc_attr( (string) $months ); ?>" <?php selected( $values['retention_months'], $months ); ?>><?php echo esc_html( sprintf( _n( '%d month', '%d months', $months, 'af-estimates' ), $months ) ); ?></option>
 								<?php endforeach; ?>
 							</select>
-							<p class="description" id="af-retention-description"><?php esc_html_e( 'Old leads are deleted daily. Also hooked into Tools › Export and Erase Personal Data.', 'af-estimates' ); ?></p>
+							<p class="description" id="af-retention-months-description"><?php esc_html_e( 'Old leads are deleted daily. Also hooked into Tools › Export and Erase Personal Data.', 'af-estimates' ); ?></p>
+							<?php $this->render_error( 'retention_months' ); ?>
 						</td>
 					</tr>
 				</table>
@@ -268,7 +303,7 @@ final class Settings_Page {
 
 		if ( 'constant' === $source ) {
 			/* translators: %s: last four characters of the key. */
-			echo '<p><strong>' . esc_html( sprintf( __( 'Set in wp-config.php · ends in %s', 'af-estimates' ), $hint ) ) . '</strong></p>';
+			echo '<p><strong>' . esc_html( '' !== $hint ? sprintf( __( 'Set in wp-config.php, ending in %s', 'af-estimates' ), $hint ) : __( 'Set in wp-config.php', 'af-estimates' ) ) . '</strong></p>';
 			echo '<p class="description">' . wp_kses( __( '<code>AF_ESTIMATES_API_KEY</code> in wp-config.php is in use and wins over this field.', 'af-estimates' ), array( 'code' => array() ) ) . '</p>';
 			return;
 		}
@@ -277,7 +312,7 @@ final class Settings_Page {
 			printf(
 				'<p id="af-api-key"><strong>%1$s</strong> <a class="button" href="%2$s">%3$s</a></p>',
 				/* translators: %s: last four characters of the key. */
-				esc_html( sprintf( __( 'Saved · ends in %s', 'af-estimates' ), $hint ) ),
+				esc_html( '' !== $hint ? sprintf( __( 'Saved, ending in %s', 'af-estimates' ), $hint ) : __( 'Saved', 'af-estimates' ) ),
 				esc_url( Admin::url( Admin::SETTINGS_PAGE, array( 'replace-key' => 1 ) ) . '#af-api-key' ),
 				esc_html__( 'Replace key', 'af-estimates' )
 			);
@@ -287,11 +322,106 @@ final class Settings_Page {
 			}
 
 			printf(
-				'<input type="password" id="af-api-key" class="regular-text code" name="%s" value="" autocomplete="off" spellcheck="false" aria-describedby="af-api-key-description">',
-				esc_attr( $name )
+				'<input type="password" id="af-api-key" class="regular-text code" name="%s" value="" autocomplete="off" spellcheck="false" %s>',
+				esc_attr( $name ),
+				$this->describe_attributes( 'api_key', 'af-api-key-description' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in describe_attributes().
 			);
 		}
 
 		echo '<p class="description" id="af-api-key-description">' . wp_kses( __( 'Stored encrypted. You can also set <code>AF_ESTIMATES_API_KEY</code> in wp-config.php, which wins over this field.', 'af-estimates' ), array( 'code' => array() ) ) . '</p>';
+		$this->render_error( 'api_key' );
+	}
+
+	/**
+	 * The settings messages: "Settings saved", and one notice that links each rejected field, so a screen reader
+	 * user can jump to it. Each field also shows its own message.
+	 */
+	private function render_messages(): void {
+		$fields = array();
+
+		foreach ( get_settings_errors() as $error ) {
+			if ( Settings::OPTION === $error['setting'] && str_starts_with( $error['code'], 'af_estimates_' ) ) {
+				$fields[ substr( $error['code'], strlen( 'af_estimates_' ) ) ] = $error['message'];
+				continue;
+			}
+
+			$type = in_array( $error['type'], array( 'success', 'updated' ), true ) ? 'success' : ( 'warning' === $error['type'] ? 'warning' : 'error' );
+			printf( '<div class="notice notice-%1$s is-dismissible"><p><strong>%2$s</strong></p></div>', esc_attr( $type ), wp_kses_post( $error['message'] ) );
+		}
+
+		if ( array() === $fields ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error" role="alert">
+			<p><strong><?php esc_html_e( 'Some settings were not saved. The rest were.', 'af-estimates' ); ?></strong></p>
+			<ul>
+				<?php foreach ( $fields as $field => $message ) : ?>
+					<li><a href="#<?php echo esc_attr( self::field_id( $field ) ); ?>"><?php echo esc_html( $message ); ?></a></li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The saved-settings error for one field, or empty.
+	 *
+	 * @param string $field Settings key.
+	 */
+	private function error_for( string $field ): string {
+		foreach ( get_settings_errors( Settings::OPTION ) as $error ) {
+			if ( 'af_estimates_' . $field === $error['code'] ) {
+				return (string) $error['message'];
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Prints aria-describedby (the description and any error) and aria-invalid for a field.
+	 *
+	 * @param string $field       Settings key.
+	 * @param string $description Id of the field's description.
+	 */
+	private function describe( string $field, string $description ): void {
+		echo $this->describe_attributes( $field, $description ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in describe_attributes().
+	}
+
+	/**
+	 * The aria-describedby and aria-invalid attributes for a field, escaped.
+	 *
+	 * @param string $field       Settings key.
+	 * @param string $description Id of the field's description.
+	 */
+	private function describe_attributes( string $field, string $description ): string {
+		if ( '' === $this->error_for( $field ) ) {
+			return 'aria-describedby="' . esc_attr( $description ) . '"';
+		}
+
+		return 'aria-describedby="' . esc_attr( $description . ' ' . self::field_id( $field ) . '-error' ) . '" aria-invalid="true"';
+	}
+
+	/**
+	 * The field's error message under it, when the last save rejected it.
+	 *
+	 * @param string $field Settings key.
+	 */
+	private function render_error( string $field ): void {
+		$message = $this->error_for( $field );
+
+		if ( '' !== $message ) {
+			printf( '<p class="af-field-error" id="%1$s-error">%2$s</p>', esc_attr( self::field_id( $field ) ), esc_html( $message ) );
+		}
+	}
+
+	/**
+	 * The input id for a settings key: api_key becomes af-api-key.
+	 *
+	 * @param string $field Settings key.
+	 */
+	private static function field_id( string $field ): string {
+		return 'af-' . str_replace( '_', '-', $field );
 	}
 }

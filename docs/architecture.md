@@ -128,8 +128,21 @@ On every saved lead except `not_a_job`, the plugin posts JSON to the webhook URL
 }
 ```
 
-`budget` is the low end as plain digits, because the qualifier reads every digit in the field as one number.
-Headers: `X-Webhook-Secret` (the shared secret, as the qualifier expects) and `X-Signature: sha256=<HMAC of the body>`.
+`budget` is the low end as plain digits, because the qualifier reads every digit in the field as one number. It comes
+from the price book via the model's line items; `estimate.pricing` says whether the site priced it (`ai`) or a person
+will (`by_hand`, with an empty budget).
+
+The settings choose how a lead proves it comes from the site. The shared secret is stored encrypted in its own option.
+
+- **Signed (HMAC)**, the default: `X-Webhook-Timestamp: <unix time>` and
+  `X-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">`. The secret never travels; the receiver recomputes the
+  HMAC and refuses timestamps more than five minutes old, so a captured request cannot be replayed.
+- **Shared secret header (n8n Header Auth)**: `X-Webhook-Secret: <secret>`, for receivers that can only compare a
+  header, such as an n8n Webhook node with a Header Auth credential.
+
+The URL must be https to a public host. Private and loopback hosts (and plain http to them) are allowed only when
+`AF_ESTIMATES_ALLOW_LOCAL_WEBHOOK` is true, as in the Docker stack; cloud metadata addresses are never allowed. The
+host is checked again after DNS before every send. The lead's history keeps a SHA-256 of each body, not a copy of it.
 A failed send is retried 5 times over about 2 hours (after 1, 5, 15, 30 and 70 minutes) with WP-Cron; every attempt is
 logged on the lead.
 

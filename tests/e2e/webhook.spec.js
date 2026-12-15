@@ -1,5 +1,5 @@
 /**
- * The webhook: the n8n lead qualifier payload, its secret and signature, and
+ * The webhook: the n8n lead qualifier payload, its timestamped signature, and
  * the WP-Cron retries after a failed send.
  */
 import { createHmac } from 'node:crypto';
@@ -14,7 +14,7 @@ import {
 import { adminTest, expect, test } from './support/fixtures';
 import {
 	clearEstimateLimits,
-	getSetting,
+	getWebhookSecret,
 	runWebhookRetries,
 	sendDueWebhooks,
 	submitEstimate,
@@ -34,14 +34,16 @@ test('an estimate reaches the intake as a signed n8n lead', async ({
 
 	const [send, ...others] = await standIn.webhookSendsOf(estimate.reference);
 	expect(others).toEqual([]);
-	const secret = await getSetting('webhook_secret');
+	const secret = await getWebhookSecret();
+	const timestamp = send.headers['x-webhook-timestamp'];
 	const signature = createHmac('sha256', secret)
-		.update(send.body)
+		.update(`${timestamp}.${send.body}`)
 		.digest('hex');
 
 	expect(send.method).toBe('POST');
 	expect(send.headers['content-type']).toMatch(/^application\/json/);
-	expect(send.headers['x-webhook-secret']).toBe(secret);
+	expect(Math.abs(Date.now() / 1000 - Number(timestamp))).toBeLessThan(300);
+	expect(send.headers['x-webhook-secret']).toBeUndefined();
 	expect(send.headers['x-signature']).toBe(`sha256=${signature}`);
 	expect(JSON.parse(send.body)).toEqual({
 		name: request.name,

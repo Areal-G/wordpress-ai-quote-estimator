@@ -17,15 +17,19 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Reads, validates and stores the settings from Estimates → Settings.
  *
- * The API key is kept in its own option, encrypted, so it never round-trips through the settings form and a
- * programmatic update of the other settings cannot re-encrypt it by mistake.
+ * The API key and the webhook secret are kept in their own options, encrypted, so they never round-trip through the
+ * settings form and a database dump alone does not reveal them. A secret that arrives in the settings array (from
+ * the form, WP-CLI or a seed script) is moved into its option by store_secrets() before the array is saved.
+ *
+ * Business details the owner leaves empty (phone, name, email) come from the alder_finch_business_details filter,
+ * which the theme fills, so the site has one source for them.
  *
  * @phpstan-type Values array{
  *     model: string,
  *     business: string,
  *     service_area: list<string>,
  *     webhook_url: string,
- *     webhook_secret: string,
+ *     webhook_auth: string,
  *     notify_email: string,
  *     phone: string,
  *     visitor_limit: int,
@@ -36,15 +40,24 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Settings {
 
-	public const OPTION         = 'af_estimates_settings';
-	public const API_KEY_OPTION = 'af_estimates_api_key';
-	public const API_KEY_CONST  = 'AF_ESTIMATES_API_KEY';
+	public const OPTION                = 'af_estimates_settings';
+	public const API_KEY_OPTION        = 'af_estimates_api_key';
+	public const API_KEY_CONST         = 'AF_ESTIMATES_API_KEY';
+	public const WEBHOOK_SECRET_OPTION = 'af_estimates_webhook_secret';
+	public const BUSINESS_FILTER       = 'alder_finch_business_details';
+
+	/**
+	 * Webhook authentication: an HMAC signature of the timestamp and body (the secret never travels), or the secret
+	 * itself in a header, for receivers such as n8n's Header Auth that can only compare a header.
+	 */
+	public const WEBHOOK_AUTH_SIGNED = 'hmac';
+	public const WEBHOOK_AUTH_HEADER = 'header';
 
 	public const MAX_BUSINESS_LENGTH = 800;
 	public const RETENTION_CHOICES   = array( 3, 6, 12, 24, 36 );
 
 	/**
-	 * Encrypts and decrypts the stored API key.
+	 * Encrypts and decrypts the stored API key and webhook secret.
 	 *
 	 * @var Secret_Box
 	 */
@@ -53,26 +66,27 @@ final class Settings {
 	/**
 	 * Creates the settings reader.
 	 *
-	 * @param Secret_Box $box Encrypts and decrypts the stored API key.
+	 * @param Secret_Box $box Encrypts and decrypts the stored API key and webhook secret.
 	 */
 	public function __construct( Secret_Box $box ) {
 		$this->box = $box;
 	}
 
 	/**
-	 * Values used until the owner saves the settings page.
+	 * Values used until the owner saves the settings page. Nothing here describes a particular business: the
+	 * service area is open and the business details come from the theme or the settings page.
 	 *
 	 * @return Values
 	 */
 	public static function defaults(): array {
 		return array(
 			'model'            => Models::DEFAULT_MODEL,
-			'business'         => "Kitchen and bathroom remodels in Pierce County, WA. We don't do roofing, decks or new builds. Typical jobs run $16k to $110k.",
-			'service_area'     => array( '984', '983' ),
+			'business'         => '',
+			'service_area'     => array(),
 			'webhook_url'      => '',
-			'webhook_secret'   => '',
+			'webhook_auth'     => self::WEBHOOK_AUTH_SIGNED,
 			'notify_email'     => '',
-			'phone'            => '(253) 555-0142',
+			'phone'            => '',
 			'visitor_limit'    => 5,
 			'site_limit'       => 60,
 			'retention_months' => 12,
@@ -139,10 +153,35 @@ final class Settings {
 	}
 
 	/**
-	 * The shared secret sent with every webhook call.
+	 * The shared secret for the webhook, decrypted; empty when none is saved or it can no longer be read.
 	 */
 	public function webhook_secret(): string {
-		return $this->all()['webhook_secret'];
+		$stored = get_option( self::WEBHOOK_SECRET_OPTION, '' );
+
+		return is_string( $stored ) && '' !== $stored ? ( $this->box->decrypt( $stored ) ?? '' ) : '';
+	}
+
+	/**
+	 * How the webhook proves a lead comes from this site: WEBHOOK_AUTH_SIGNED or WEBHOOK_AUTH_HEADER.
+	 */
+	public function webhook_auth(): string {
+		$auth = $this->all()['webhook_auth'];
+
+		return self::WEBHOOK_AUTH_HEADER === $auth ? $auth : self::WEBHOOK_AUTH_SIGNED;
+	}
+
+	/**
+	 * Encrypts and stores the webhook secret; an empty string removes it.
+	 *
+	 * @param string $secret Plain secret.
+	 */
+	public function save_webhook_secret( string $secret ): void {
+		if ( '' === $secret ) {
+			delete_option( self::WEBHOOK_SECRET_OPTION );
+			return;
+		}
+
+		update_option( self::WEBHOOK_SECRET_OPTION, $this->box->encrypt( $secret ), false );
 	}
 
 	/**
@@ -155,10 +194,47 @@ final class Settings {
 	}
 
 	/**
-	 * Phone number shown to visitors.
+	 * Phone number shown to visitors: the setting, or the business details' phone.
 	 */
 	public function phone(): string {
-		return $this->all()['phone'];
+		$phone = $this->all()['phone'];
+
+		return '' !== $phone ? $phone : self::business_detail( 'phone' );
+	}
+
+	/**
+	 * The business name for emails and the assistant: the business details' name, or the site title.
+	 */
+	public function business_name(): string {
+		$name = self::business_detail( 'name' );
+
+		return '' !== $name ? $name : wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+	}
+
+	/**
+	 * The business's public email address, from the business details; empty when none is known.
+	 */
+	public function business_email(): string {
+		$email = self::business_detail( 'email' );
+
+		return false !== is_email( $email ) ? $email : '';
+	}
+
+	/**
+	 * One text value from the alder_finch_business_details filter (filled by the theme), or empty.
+	 *
+	 * @param string $key Detail name, such as phone, name or email.
+	 */
+	public static function business_detail( string $key ): string {
+		/**
+		 * Filters the business's contact details. The alder-finch theme fills it from its own business file.
+		 *
+		 * @param array<string, mixed> $details Keys such as name, phone and email.
+		 */
+		$details = apply_filters( 'alder_finch_business_details', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The theme's filter, shared with it by name.
+		$value   = is_array( $details ) ? ( $details[ $key ] ?? '' ) : '';
+
+		return is_string( $value ) ? trim( $value ) : '';
 	}
 
 	/**
@@ -228,12 +304,14 @@ final class Settings {
 	}
 
 	/**
-	 * The last four characters of the key in use, so the owner can tell which key it is.
+	 * The last four characters of the key in use, so the owner can tell which key it is. Empty when the key is short
+	 * or ends in punctuation, which would read as a broken hint.
 	 */
 	public function api_key_hint(): string {
-		$key = $this->api_key();
+		$key  = $this->api_key();
+		$hint = strlen( $key ) > 8 ? substr( $key, -4 ) : '';
 
-		return strlen( $key ) > 4 ? substr( $key, -4 ) : '';
+		return ctype_alnum( $hint ) ? $hint : '';
 	}
 
 	/**
@@ -248,9 +326,11 @@ final class Settings {
 	/**
 	 * Sanitize callback for the settings form (register_setting). Starts from the saved values and applies each
 	 * submitted field that passes its check; a field that fails keeps its saved value and adds a settings error.
+	 * A new API key or webhook secret stays in the result under its own key; store_secrets() moves it into its
+	 * encrypted option when the settings are saved, so this callback itself writes nothing.
 	 *
 	 * @param mixed $input Submitted values.
-	 * @return Values
+	 * @return array<string, mixed>
 	 */
 	public function sanitize( mixed $input ): array {
 		$values = $this->all();
@@ -260,7 +340,11 @@ final class Settings {
 		}
 
 		if ( isset( $input['api_key'] ) && is_string( $input['api_key'] ) && '' !== trim( $input['api_key'] ) ) {
-			$this->apply_api_key( trim( $input['api_key'] ) );
+			$api_key = $this->checked_api_key( trim( $input['api_key'] ) );
+
+			if ( null !== $api_key ) {
+				$values['api_key'] = $api_key;
+			}
 		}
 
 		if ( isset( $input['model'] ) ) {
@@ -300,7 +384,20 @@ final class Settings {
 			if ( '' === $url || Webhook_Url::is_allowed( $url ) ) {
 				$values['webhook_url'] = $url;
 			} else {
-				$this->error( 'webhook_url', __( 'The webhook URL must start with https://, or http:// for a local or Docker host such as http://n8n:5678.', 'af-estimates' ) );
+				$this->error(
+					'webhook_url',
+					Webhook_Url::local_allowed()
+						? __( 'The webhook URL must start with https://, or http:// for a local or Docker host such as http://n8n:5678.', 'af-estimates' )
+						: __( 'Use an https:// address on the public internet. Addresses on this server or its private network are turned off for webhooks.', 'af-estimates' )
+				);
+			}
+		}
+
+		if ( isset( $input['webhook_auth'] ) ) {
+			if ( in_array( $input['webhook_auth'], array( self::WEBHOOK_AUTH_SIGNED, self::WEBHOOK_AUTH_HEADER ), true ) ) {
+				$values['webhook_auth'] = $input['webhook_auth'];
+			} else {
+				$this->error( 'webhook_auth', __( 'Choose how the webhook checks that leads come from this site.', 'af-estimates' ) );
 			}
 		}
 
@@ -383,22 +480,47 @@ final class Settings {
 	}
 
 	/**
-	 * Saves a key typed into the form, unless the constant is in charge.
+	 * A key typed into the form, or null (with a settings error) when the constant is in charge or it is not a key.
 	 *
 	 * @param string $api_key Key from the form.
 	 */
-	private function apply_api_key( string $api_key ): void {
+	private function checked_api_key( string $api_key ): ?string {
 		if ( null !== $this->constant_api_key() ) {
 			$this->error( 'api_key', __( 'The key in wp-config.php is in use, so the key you entered was not saved.', 'af-estimates' ) );
-			return;
+			return null;
 		}
 
 		if ( 1 !== preg_match( '/^[\x21-\x7E]{20,300}$/', $api_key ) ) {
 			$this->error( 'api_key', __( 'That doesn’t look like an API key. Copy it again from the Claude Console.', 'af-estimates' ) );
-			return;
+			return null;
 		}
 
-		$this->save_api_key( $api_key );
+		return $api_key;
+	}
+
+	/**
+	 * Filter on pre_update_option for the settings: moves a new API key or webhook secret out of the array and into
+	 * its own encrypted option, so neither is ever stored in plain text.
+	 *
+	 * @param mixed $value Settings about to be saved.
+	 * @return mixed The settings without the secrets.
+	 */
+	public function store_secrets( mixed $value ): mixed {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+
+		if ( isset( $value['api_key'] ) && is_string( $value['api_key'] ) && '' !== $value['api_key'] && null === $this->constant_api_key() ) {
+			$this->save_api_key( $value['api_key'] );
+		}
+
+		if ( isset( $value['webhook_secret'] ) && is_string( $value['webhook_secret'] ) ) {
+			$this->save_webhook_secret( $value['webhook_secret'] );
+		}
+
+		unset( $value['api_key'], $value['webhook_secret'] );
+
+		return $value;
 	}
 
 	/**

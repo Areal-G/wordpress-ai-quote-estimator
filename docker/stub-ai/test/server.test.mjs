@@ -107,15 +107,21 @@ const lead = {
 	estimate: { low: 30300, high: 42700, currency: 'USD', pricing: 'ai' },
 };
 
-const postLead = (body = lead, headers = {}) => {
+const now = () => String(Math.floor(Date.now() / 1000));
+
+/** Headers of a signed send, the plugin's default. */
+const signed = (raw, timestamp = now()) => ({
+	'x-webhook-timestamp': timestamp,
+	'x-signature': signatureFor(raw, secret, timestamp),
+});
+
+const postLead = (body = lead, headers = null) => {
 	const raw = typeof body === 'string' ? body : JSON.stringify(body);
 	return fetch(`${base}/webhook/lead`, {
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
-			'x-webhook-secret': secret,
-			'x-signature': signatureFor(raw, secret),
-			...headers,
+			...(headers ?? signed(raw)),
 		},
 		body: raw,
 	});
@@ -290,16 +296,40 @@ describe('POST /webhook/lead', () => {
 		assert.deepEqual(await response.json(), { accepted: true });
 	});
 
+	it('accepts the secret in X-Webhook-Secret, as n8n Header Auth does', async () => {
+		const response = await postLead(lead, { 'x-webhook-secret': secret });
+		assert.equal(response.status, 202);
+	});
+
 	it('answers 403 for a wrong secret', async () => {
 		const response = await postLead(lead, { 'x-webhook-secret': 'wrong' });
 		assert.equal(response.status, 403);
 	});
 
-	it('answers 401 for a wrong signature', async () => {
+	it('answers 403 when nothing proves where the lead came from', async () => {
+		assert.equal((await postLead(lead, {})).status, 403);
+	});
+
+	it('answers 401 for a signature over another body', async () => {
+		const response = await postLead(lead, signed('{}'));
+		assert.equal(response.status, 401);
+	});
+
+	it('answers 401 for a signature without the timestamp in it', async () => {
+		const raw = JSON.stringify(lead);
 		const response = await postLead(lead, {
-			'x-signature': signatureFor('{}', secret),
+			'x-webhook-timestamp': now(),
+			'x-signature': signatureFor(raw, secret, ''),
 		});
 		assert.equal(response.status, 401);
+	});
+
+	it('answers 401 for a timestamp more than five minutes old', async () => {
+		const raw = JSON.stringify(lead);
+		const old = String(Math.floor(Date.now() / 1000) - 301);
+		const response = await postLead(lead, signed(raw, old));
+		assert.equal(response.status, 401);
+		assert.match((await response.json()).errors[0], /five minutes/);
 	});
 
 	it('answers 422 with the problems for an invalid lead', async () => {
@@ -339,11 +369,14 @@ describe('GET /__calls', () => {
 		assert.equal(recorded[1].path, '/webhook/lead');
 		assert.equal(recorded[1].status, 202);
 		assert.equal(recorded[1].route, 'valid');
-		assert.equal(recorded[1].headers['x-webhook-secret'], secret);
 		assert.equal(recorded[1].body, JSON.stringify(lead));
 		assert.equal(
 			recorded[1].headers['x-signature'],
-			signatureFor(recorded[1].body, secret)
+			signatureFor(
+				recorded[1].body,
+				secret,
+				recorded[1].headers['x-webhook-timestamp']
+			)
 		);
 	});
 

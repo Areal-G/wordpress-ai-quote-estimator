@@ -63,7 +63,7 @@ final class Estimator {
 		$prompt = new Estimate_Prompt( $this->book );
 		$client = new Claude_Client( $api_key, $model, Claude_Client::base_url_from_config() );
 		$result = $client->send(
-			$prompt->system( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), $this->settings->business() ),
+			$prompt->system( $this->settings->business_name(), $this->settings->business() ),
 			$prompt->user_message( $request, $answers ),
 			$prompt->schema()
 		);

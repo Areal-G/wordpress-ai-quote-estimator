@@ -81,6 +81,8 @@ abstract class Test_Case extends \WP_UnitTestCase {
 
 		add_filter( 'pre_http_request', array( $this, 'answer_http' ), 10, 3 );
 		add_filter( 'pre_wp_mail', array( $this, 'catch_mail' ), 10, 2 );
+		// Webhook hosts resolve to a public address without asking DNS; tests that need another answer replace it.
+		add_filter( 'af_estimates_webhook_host_ips', static fn(): array => array( '93.184.215.14' ) );
 
 		update_option( Price_Book::OPTION, Price_Book::bundled()->to_array(), false );
 		update_option(
@@ -105,6 +107,8 @@ abstract class Test_Case extends \WP_UnitTestCase {
 	public function tear_down(): void {
 		remove_filter( 'pre_http_request', array( $this, 'answer_http' ), 10 );
 		remove_filter( 'pre_wp_mail', array( $this, 'catch_mail' ), 10 );
+		remove_all_filters( 'af_estimates_webhook_host_ips' );
+		remove_all_filters( 'af_estimates_allow_local_webhooks' );
 		unset( $_GET, $_POST, $_REQUEST );
 		$_GET     = array();
 		$_POST    = array();

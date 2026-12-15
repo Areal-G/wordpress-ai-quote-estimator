@@ -460,7 +460,8 @@ final class AdminTest extends Test_Case {
 		$this->assertStringContainsString( '>Endpoint<', $html );
 		$this->assertStringContainsString( '502 Bad Gateway', $html );
 		$this->assertStringContainsString( 'Retrying: try 1 of 6', $html );
-		$this->assertStringContainsString( 'Payload (signed, n8n lead qualifier format)', $html );
+		$this->assertStringContainsString( 'Payload (n8n lead qualifier format)', $html );
+		$this->assertStringContainsString( 'Last send: signed with X-Webhook-Timestamp and X-Signature', $html );
 		$payload = new \WP_HTML_Tag_Processor( $html );
 		$this->assertTrue(
 			$payload->next_tag(
@@ -524,7 +525,7 @@ final class AdminTest extends Test_Case {
 		( new Settings_Page( Plugin::instance() ) )->render();
 		$html = (string) ob_get_clean();
 
-		foreach ( array( 'Estimate settings', 'Saved · ends in 4f2a', 'Replace key', 'AF_ESTIMATES_API_KEY', 'Webhook URL', 'Send a test lead', 'Estimates per visitor', 'Save changes', 'about $0.04' ) as $text ) {
+		foreach ( array( 'Estimate settings', 'Saved, ending in 4f2a', 'Replace key', 'AF_ESTIMATES_API_KEY', 'Webhook URL', 'Send a test lead', 'Estimates per visitor', 'Save changes', 'about $0.04' ) as $text ) {
 			$this->assertStringContainsString( $text, $html );
 		}
 
