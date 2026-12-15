@@ -335,6 +335,31 @@ final class Page_Render_Test extends Page_Case {
 	}
 
 	/**
+	 * The full estimate form prints its own H1, so a page made of it is not a plain page; a compact card or a form
+	 * set to a lower heading level leaves the page title to the template.
+	 */
+	public function test_estimate_form_counts_as_the_page_h1(): void {
+		$form = static fn( array $attrs ): array => array(
+			array(
+				'blockName'   => 'core/group',
+				'attrs'       => array(),
+				'innerBlocks' => array(
+					array(
+						'blockName'   => 'af-estimates/estimate-request',
+						'attrs'       => $attrs,
+						'innerBlocks' => array(),
+					),
+				),
+			),
+		);
+
+		$this->assertTrue( Page_Title::has_h1( $form( array() ) ) );
+		$this->assertTrue( Page_Title::has_h1( $form( array( 'variant' => 'full' ) ) ) );
+		$this->assertFalse( Page_Title::has_h1( $form( array( 'variant' => 'compact' ) ) ) );
+		$this->assertFalse( Page_Title::has_h1( $form( array( 'headingLevel' => 2 ) ) ) );
+	}
+
+	/**
 	 * Shared links get a title, description, address and a 1200 by 630 image.
 	 */
 	public function test_share_tags(): void {
