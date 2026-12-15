@@ -6,6 +6,5 @@ vendor/
 *.log
 .env
 
-# Built blocks: committed once at the end of a change, never by hand
-wp-content/themes/alder-finch/build/
-wp-content/plugins/af-estimates/build/
+# The theme's and the plugin's build/ folders are committed: the Playground demo installs both straight from
+# GitHub, and WordPress registers their blocks from build/. CI rebuilds them and fails if the committed copy differs.
