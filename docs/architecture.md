@@ -36,7 +36,17 @@ It cannot invent a price, a discount or a line the owner has not priced.
 
 ## Estimate API
 
-`POST /wp-json/af-estimates/v1/estimates`, JSON body, `X-WP-Nonce` header with a `wp_rest` nonce.
+`POST /wp-json/af-estimates/v1/estimates`, JSON body.
+
+**Nonce and origin.** The contract is fixed, and the block, the REST controller and the tests all hold to it:
+
+- A visitor who is not signed in sends no nonce. `block_config()` puts a `nonce` in the block's config only for a
+  signed-in user, so a cached page never carries one that has expired.
+- A signed-in user sends the `wp_rest` nonce as `X-WP-Nonce`. A nonce that is sent and does not verify is refused
+  with `403` `af_bad_nonce`.
+- Every request is checked for its source: an `Origin` header (or, without one, `Referer`) whose host is not the
+  site's home or site URL is refused with `403` `af_bad_origin`. A request with neither header, such as a
+  server-to-server call, passes; browsers always send `Origin` on a cross-site POST.
 
 | Field          | Rule                                                               |
 | -------------- | ------------------------------------------------------------------ |
@@ -53,7 +63,7 @@ It cannot invent a price, a discount or a line the owner has not priced.
 | `website`      | honeypot: must be empty                                            |
 
 Every answer is `200` with a `status`, except validation (`400`, per-field messages in `data.params`), a bad nonce
-(`403`) and the per-visitor limit (`429` with `data.retry_after` in seconds).
+or another site's origin (`403`) and the per-visitor limit (`429` with `data.retry_after` in seconds).
 
 | `status`        | When                                                    | Lead saved | Webhook |
 | --------------- | ------------------------------------------------------- | ---------- | ------- |
@@ -107,7 +117,7 @@ script runs, and a small view script adds the checks, the progress view and the 
   every page with the block without removing code. The view builds nodes with `textContent` only, so nothing from an
   answer is ever read as HTML.
 - **Nonce.** Signed-in users get a REST nonce in the config and send it as `X-WP-Nonce`. Visitors get none, so a
-  cached page never carries an expired one.
+  cached page never carries an expired one (see [Nonce and origin](#estimate-api)).
 
 ## Data
 
@@ -115,12 +125,20 @@ script runs, and a small view script adds the checks, the progress view and the 
 | ------------------- | -------------------------------------------------------------------------------------------------- |
 | `wp_af_leads`       | One row per request: contact details, the request, the estimate JSON, pricing state, status, notes |
 | `wp_af_lead_events` | Webhook attempts, status changes and emails, for the lead's history                                |
+| `wp_af_rate_limits` | Counters for the per-visitor and site-wide estimate limits                                         |
 
 Lead statuses: `new`, `contacted`, `visit_booked`, `won`, `lost`, `not_a_job`. Leads are deleted after the retention
 period (12 months by default) by a daily cron job, and they are part of **Tools → Export / Erase Personal Data**.
 
 The price book (`wp-content/plugins/af-estimates/data/price-book.json` on activation, then an option the owner edits)
-is the only source of prices. Recorded Messages API answers for tests, the stand-in server and the Playground demo live
+is the only source of prices. It is stored with `"format": 2`: each project type's typical-range tiers are objects,
+`{ "label": "Finish", "low": 35000, "high": 55000 }`. Format 1 stored them as `[label, low, high]` lists; the plugin
+still reads those and writes format 2 on the next save.
+
+**Who can do what.** Activation (and every upgrade) gives administrators the `manage_af_estimates` capability, which opens **Estimates ›
+Leads** and **Price book**, so an owner can hand a member of staff the leads without the rest of the site. The
+settings page (API key, webhook, emails) still needs `manage_options`. Uninstalling removes the capability from every
+role, with the tables and options. Recorded Messages API answers for tests, the stand-in server and the Playground demo live
 in `wp-content/plugins/af-estimates/tests/fixtures/claude/`.
 
 ## Webhook
@@ -151,7 +169,8 @@ On every saved lead except `not_a_job`, the plugin posts JSON to the webhook URL
 from the price book via the model's line items; `estimate.pricing` says whether the site priced it (`ai`) or a person
 will (`by_hand`, with an empty budget).
 
-The settings choose how a lead proves it comes from the site. The shared secret is stored encrypted in its own option.
+The settings choose how a lead proves it comes from the site, in one of two webhook modes. The shared secret is
+stored encrypted in its own option.
 
 - **Signed (HMAC)**, the default: `X-Webhook-Timestamp: <unix time>` and
   `X-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">`. The secret never travels; the receiver recomputes the
