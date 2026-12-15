@@ -461,7 +461,18 @@ final class AdminTest extends Test_Case {
 		$this->assertStringContainsString( '502 Bad Gateway', $html );
 		$this->assertStringContainsString( 'Retrying: try 1 of 6', $html );
 		$this->assertStringContainsString( 'Payload (signed, n8n lead qualifier format)', $html );
-		$this->assertStringContainsString( '<pre class="af-code" tabindex="0" role="region" aria-label="Payload JSON">', $html );
+		$payload = new \WP_HTML_Tag_Processor( $html );
+		$this->assertTrue(
+			$payload->next_tag(
+				array(
+					'tag_name'   => 'pre',
+					'class_name' => 'af-code',
+				)
+			)
+		);
+		$this->assertSame( '0', $payload->get_attribute( 'tabindex' ) );
+		$this->assertSame( 'region', $payload->get_attribute( 'role' ) );
+		$this->assertSame( 'Payload JSON', $payload->get_attribute( 'aria-label' ) );
 		$this->assertStringContainsString( '&quot;source&quot;: &quot;alder-finch-estimate&quot;', $html );
 		$this->assertStringContainsString( 'Resend now', $html );
 		$this->assertStringContainsString( 'Where is this lead?', $html );

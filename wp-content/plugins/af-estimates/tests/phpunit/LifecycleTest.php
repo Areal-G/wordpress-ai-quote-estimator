@@ -101,11 +101,37 @@ final class LifecycleTest extends Test_Case {
 		Installer::activate();
 	}
 
-	public function test_the_uninstall_file_only_runs_from_wordpress(): void {
-		$source = (string) file_get_contents( dirname( __DIR__, 2 ) . '/uninstall.php' );
+	public function test_the_uninstall_file_removes_the_data_when_wordpress_runs_it(): void {
+		$drops = array();
+		add_filter(
+			'query',
+			static function ( string $query ) use ( &$drops ): string {
+				if ( str_contains( $query, 'DROP' ) ) {
+					$drops[] = $query;
+				}
+				return $query;
+			}
+		);
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'af-estimates/af-estimates.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant, as it defines it before running uninstall.php.
+		}
 
-		$this->assertStringContainsString( "defined( 'WP_UNINSTALL_PLUGIN' )", $source );
-		$this->assertStringContainsString( 'Installer::uninstall()', $source );
+		require dirname( __DIR__, 2 ) . '/uninstall.php';
+
+		$this->assertStringContainsString( Schema::leads_table(), implode( "\n", $drops ) );
+		$this->assertStringContainsString( Schema::events_table(), implode( "\n", $drops ) );
+		$this->assertFalse( get_option( Settings::OPTION ) );
+		$this->assertFalse( wp_next_scheduled( Retention::HOOK ) );
+
+		Installer::activate();
+	}
+
+	public function test_the_uninstall_file_does_nothing_outside_wordpress(): void {
+		$output = array();
+		exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( dirname( __DIR__, 2 ) . '/uninstall.php' ) . ' 2>&1', $output, $status );
+
+		$this->assertSame( 0, $status );
+		$this->assertSame( array(), $output );
 	}
 
 	public function test_references_count_per_year_and_restart_each_year(): void {
