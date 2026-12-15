@@ -371,7 +371,15 @@ describe('phone menu', () => {
 		phone();
 		await userEvent.click(menuToggle());
 
-		fireEvent.click(screen.getByRole('link', { name: 'About' }));
+		// jsdom cannot load another page, so the link's default action is
+		// stopped once the click has reached the menu's own handler.
+		const stayOnPage = (event) => event.preventDefault();
+		window.addEventListener('click', stayOnPage);
+		try {
+			fireEvent.click(screen.getByRole('link', { name: 'About' }));
+		} finally {
+			window.removeEventListener('click', stayOnPage);
+		}
 
 		expect(panel().hidden).toBe(true);
 		expect(document.documentElement).not.toHaveClass('af-scroll-lock');
