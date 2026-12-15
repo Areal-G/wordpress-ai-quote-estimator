@@ -1,0 +1,7 @@
+# Keeps the pinned action commits in CI current: one pull request a week with the new commit and its release tag.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly

@@ -12,15 +12,18 @@ concurrency:
     group: ci-${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
 
+# Third-party actions are pinned to a commit, with the release it belongs to in a comment; Dependabot keeps them
+# up to date (.github/dependabot.yml).
+
 jobs:
     js:
-        name: JavaScript and CSS
+        name: JavaScript, CSS and the built blocks
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-            - uses: actions/setup-node@v5
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                   node-version: 24
                   cache: npm
@@ -34,13 +37,49 @@ jobs:
             - run: npm run test:playground
             - run: npm run build
 
-    php:
-        name: PHP
+            # build/ is committed, because the Playground demo installs the theme and plugin straight from GitHub.
+            # A rebuild must give exactly what is committed.
+            - name: Check that the committed build/ is up to date
+              run: |
+                  changes=$(git status --porcelain -- wp-content/themes/alder-finch/build wp-content/plugins/af-estimates/build)
+                  if [ -n "$changes" ]; then
+                      echo "::error::build/ differs from a fresh build. Run npm run build and commit build/."
+                      echo "$changes"
+                      git diff --stat -- wp-content/themes/alder-finch/build wp-content/plugins/af-estimates/build
+                      exit 1
+                  fi
+
+    php-checks:
+        name: PHPCS and PHPStan
         runs-on: ubuntu-latest
         timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+              with:
+                  php-version: '8.3'
+                  coverage: none
+                  tools: composer:v2
+
+            - uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+
+            - run: composer lint
+            - run: composer analyse
+
+    php-tests:
+        # The oldest PHP and WordPress the plugin and theme headers promise, and the newest.
+        name: PHPUnit (PHP ${{ matrix.php }}, WordPress ${{ matrix.wp }})
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.1', '8.3']
+                wp: ['6.7', 'latest']
         services:
             mariadb:
-                image: mariadb:11.4
+                image: mariadb:11.4.14@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
                 env:
                     MARIADB_DATABASE: wordpress_tests
                     MARIADB_USER: wordpress
@@ -59,29 +98,28 @@ jobs:
             WP_TESTS_DB_PASSWORD: wordpress
             WP_TESTS_DB_HOST: 127.0.0.1:3306
         steps:
-            - uses: actions/checkout@v5
+            # The tests render the theme's and the plugin's blocks from the committed build/, which the js job
+            # checks against a fresh build.
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-            # The theme's PHPUnit tests render its blocks, which WordPress registers from build/.
-            - uses: actions/setup-node@v5
+            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
-                  node-version: 24
-                  cache: npm
-
-            - run: npm ci
-            - run: npm run build:theme
-
-            - uses: shivammathur/setup-php@v2
-              with:
-                  php-version: '8.3'
+                  php-version: ${{ matrix.php }}
                   extensions: mysqli, intl
                   coverage: none
                   tools: composer:v2
 
-            - name: Install Composer packages
-              uses: ramsey/composer-install@v3
+            - uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
 
-            - run: composer lint
-            - run: composer analyse
+            - name: Use WordPress ${{ matrix.wp }} and its test suite
+              env:
+                  WP_VERSION: ${{ matrix.wp }}
+              run: |
+                  if [ "$WP_VERSION" = latest ]; then constraint='*'; else constraint="$WP_VERSION.*"; fi
+                  composer require --dev --no-update "roots/wordpress-no-content:$constraint" "wp-phpunit/wp-phpunit:$constraint"
+                  composer update --no-progress --with-all-dependencies roots/wordpress-no-content wp-phpunit/wp-phpunit
+                  composer show roots/wordpress-no-content | grep '^versions'
+
             - run: composer test
 
     e2e:
@@ -90,15 +128,14 @@ jobs:
         timeout-minutes: 30
         needs: [js]
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-            - uses: actions/setup-node@v5
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
               with:
                   node-version: 24
                   cache: npm
 
             - run: npm ci
-            - run: npm run build
 
             - name: Start the local stack
               run: docker compose up -d --wait
@@ -110,11 +147,20 @@ jobs:
 
             - run: npm run test:e2e
 
+            # The teardown removes what the tests made; the demo admin must be back to the eight sample leads.
+            - name: Check that only the sample leads are left
+              run: |
+                  leads=$(docker compose exec -T cron wp db query 'SELECT COUNT(*) FROM wp_af_leads' --skip-column-names)
+                  if [ "$leads" != 8 ]; then
+                      echo "::error::The tests left $leads leads behind; the seed makes 8."
+                      exit 1
+                  fi
+
             - name: Show the stack's logs
               if: failure()
               run: docker compose logs --no-color --tail=200
 
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               if: failure()
               with:
                   name: playwright-report
@@ -126,3 +172,49 @@ jobs:
             - name: Stop the local stack
               if: always()
               run: docker compose down -v
+
+    lighthouse:
+        name: Lighthouse budgets
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        needs: [js]
+        steps:
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - run: npm ci
+
+            - name: Start the local stack
+              run: docker compose up -d --wait
+
+            - name: Build the site
+              run: docker compose run --rm -T cli
+
+            # Lighthouse needs the full Chromium build (new headless mode), not only the headless shell.
+            - run: npx playwright install --with-deps chromium
+
+            - run: npm run test:lighthouse
+
+            - name: Stop the local stack
+              if: always()
+              run: docker compose down -v
+
+    playground:
+        name: Playground demo boots
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        needs: [js]
+        steps:
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+            - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+              with:
+                  node-version: 24
+
+            # The local blueprint mounts this checkout's theme, plugin and committed build/, the same files the
+            # live demo downloads from GitHub.
+            - run: npm run test:playground:boot
