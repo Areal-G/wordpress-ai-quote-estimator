@@ -81,9 +81,12 @@ final class Event_Repository {
 	 * @return Event|null
 	 */
 	public function latest( int $lead_id, string $type ): ?array {
-		$events = $this->for_lead( $lead_id, $type );
+		global $wpdb;
 
-		return array() === $events ? null : $events[ count( $events ) - 1 ];
+		$table = Schema::events_table();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE lead_id = %d AND type = %s ORDER BY created_at DESC, id DESC LIMIT 1", $lead_id, $type ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; the name comes from Schema.
+
+		return is_array( $row ) ? $this->hydrate( $row ) : null;
 	}
 
 	/**

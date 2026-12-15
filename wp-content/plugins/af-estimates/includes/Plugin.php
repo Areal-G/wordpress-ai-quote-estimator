@@ -20,8 +20,9 @@ use AlderFinch\Estimates\Pricing\Price_Book;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Builds the plugin's services and registers its hooks. Services that read the price book are built on each call,
- * so a price book saved earlier in the same request is always the one used.
+ * Builds the plugin's services and registers its hooks. Storage and settings are built once; services that read the
+ * price book are built on each call (the book itself is read once per request and again only after it is saved), so a
+ * price book saved earlier in the same request is always the one used.
  */
 final class Plugin {
 
@@ -38,6 +39,20 @@ final class Plugin {
 	 * @var Settings|null
 	 */
 	private ?Settings $settings = null;
+
+	/**
+	 * Lead storage.
+	 *
+	 * @var Lead_Repository|null
+	 */
+	private ?Lead_Repository $leads = null;
+
+	/**
+	 * Lead history storage.
+	 *
+	 * @var Event_Repository|null
+	 */
+	private ?Event_Repository $events = null;
 
 	/**
 	 * The plugin, created on first use.
@@ -164,14 +179,22 @@ final class Plugin {
 	 * Lead storage.
 	 */
 	public function leads(): Lead_Repository {
-		return new Lead_Repository();
+		if ( null === $this->leads ) {
+			$this->leads = new Lead_Repository( $this->events() );
+		}
+
+		return $this->leads;
 	}
 
 	/**
 	 * Lead history storage.
 	 */
 	public function events(): Event_Repository {
-		return new Event_Repository();
+		if ( null === $this->events ) {
+			$this->events = new Event_Repository();
+		}
+
+		return $this->events;
 	}
 
 	/**

@@ -57,6 +57,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Lead_Repository {
 
+	/**
+	 * Caches the number of new leads for the admin menu badge. Cleared whenever a lead is added, changed or deleted.
+	 */
+	public const NEW_COUNT_TRANSIENT = 'af_estimates_new_leads';
+
 	public const STATUSES         = array( 'new', 'contacted', 'visit_booked', 'won', 'lost', 'not_a_job' );
 	public const WEBHOOK_STATUSES = array( 'pending', 'delivered', 'retrying', 'failed', 'not_sent' );
 	public const PRICING          = array( 'ai', 'by_hand', 'none' );
@@ -107,6 +112,22 @@ final class Lead_Repository {
 	public const SORTABLE = array( 'created_at', 'name', 'estimate_low', 'status' );
 
 	/**
+	 * Where each lead's history is kept.
+	 *
+	 * @var Event_Repository
+	 */
+	private Event_Repository $events;
+
+	/**
+	 * Creates the repository.
+	 *
+	 * @param Event_Repository|null $events Where each lead's history is kept, deleted along with the lead.
+	 */
+	public function __construct( ?Event_Repository $events = null ) {
+		$this->events = $events ?? new Event_Repository();
+	}
+
+	/**
 	 * Saves a new lead and gives it the next reference for the year, such as AF-2026-0418.
 	 *
 	 * @param array<string, mixed> $columns Column values; created_at defaults to now (UTC).
@@ -126,21 +147,21 @@ final class Lead_Repository {
 		$values               = $this->encode( $values );
 		$year                 = wp_date( 'Y', (int) strtotime( $values['created_at'] . ' UTC' ) );
 
-		// Two requests can reach for the same number; the unique key turns that into a retry with the next one.
+		// Two requests can reach for the same number. The unique key refuses the second insert; when the reference is
+		// then taken, that was the clash, so try the next number. Any other failure stops at once. Checking the table
+		// rather than the error text works the same on MySQL, MariaDB and SQLite.
 		for ( $try = 0; $try < 5; $try++ ) {
 			$values['reference'] = sprintf( 'AF-%s-%04d', $year, $this->last_sequence( (string) $year ) + 1 );
 
 			$inserted = $wpdb->insert( Schema::leads_table(), $values, $this->formats( $values ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table.
 
 			if ( false !== $inserted ) {
-				$lead = $this->find( (int) $wpdb->insert_id );
+				delete_transient( self::NEW_COUNT_TRANSIENT );
 
-				if ( null !== $lead ) {
-					return $lead;
-				}
+				return $this->find( (int) $wpdb->insert_id ) ?? throw new \RuntimeException( 'The saved lead could not be read back.' );
 			}
 
-			if ( ! str_contains( (string) $wpdb->last_error, 'Duplicate' ) ) {
+			if ( null === $this->find_by_reference( $values['reference'] ) ) {
 				break;
 			}
 		}
@@ -192,6 +213,10 @@ final class Lead_Repository {
 		$values['updated_at'] = gmdate( 'Y-m-d H:i:s' );
 
 		$wpdb->update( Schema::leads_table(), $values, array( 'id' => $id ), $this->formats( $values ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+
+		if ( isset( $values['status'] ) ) {
+			delete_transient( self::NEW_COUNT_TRANSIENT );
+		}
 	}
 
 	/**
@@ -225,7 +250,8 @@ final class Lead_Repository {
 			return 0;
 		}
 
-		( new Event_Repository() )->delete_for_leads( $ids );
+		$this->events->delete_for_leads( $ids );
+		delete_transient( self::NEW_COUNT_TRANSIENT );
 
 		$table        = Schema::leads_table();
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
@@ -258,6 +284,22 @@ final class Lead_Repository {
 			'rows'  => array_values( array_map( array( $this, 'hydrate' ), is_array( $rows ) ? $rows : array() ) ),
 			'total' => $total,
 		);
+	}
+
+	/**
+	 * How many leads are new, for the admin menu badge; cached until a lead is added, changed or deleted.
+	 */
+	public function new_count(): int {
+		$cached = get_transient( self::NEW_COUNT_TRANSIENT );
+
+		if ( is_numeric( $cached ) ) {
+			return (int) $cached;
+		}
+
+		$count = $this->status_counts()['new'] ?? 0;
+		set_transient( self::NEW_COUNT_TRANSIENT, $count, DAY_IN_SECONDS );
+
+		return $count;
 	}
 
 	/**
