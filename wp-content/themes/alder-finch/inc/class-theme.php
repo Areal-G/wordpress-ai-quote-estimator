@@ -36,6 +36,7 @@ final class Theme {
 		add_action( 'after_setup_theme', array( $this, 'setup' ) );
 		add_action( 'init', array( $this, 'register_blocks' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'add_tier_prices_to_editor' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'add_business_to_editor' ) );
 		add_action( 'init', array( $this, 'register_pattern_category' ) );
 		add_filter( 'block_categories_all', array( $this, 'add_block_category' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ) );
@@ -97,6 +98,24 @@ final class Theme {
 		wp_add_inline_script(
 			generate_block_asset_handle( 'alder-finch/price-tiers', 'editorScript' ),
 			'window.alderFinchTierPrices = ' . wp_json_encode( $services, Structured_Data::JSON_FLAGS ) . ';',
+			'before'
+		);
+	}
+
+	/**
+	 * Gives the site header's editor preview the name and phone number the page will show, from Business, so the
+	 * focused header in the editor reads "Rather talk? (253) 555-0142" like the page.
+	 */
+	public function add_business_to_editor(): void {
+		wp_add_inline_script(
+			generate_block_asset_handle( 'alder-finch/site-header', 'editorScript' ),
+			'window.alderFinchBusiness = ' . wp_json_encode(
+				array(
+					'shortName' => Business::short_name(),
+					'phone'     => Business::phone(),
+				),
+				Structured_Data::JSON_FLAGS
+			) . ';',
 			'before'
 		);
 	}
