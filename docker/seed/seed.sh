@@ -14,6 +14,15 @@ for part in "themes/alder-finch/theme.json" "plugins/af-estimates/af-estimates.p
 	fi
 done
 
+# WordPress registers the blocks from build/ and quietly skips them when it is missing, which leaves pages without
+# their header, footer or estimate form. Stop here instead.
+for part in "themes/alder-finch/build/blocks/site-header/block.json" "plugins/af-estimates/build/estimate-request/block.json"; do
+	if [ ! -f "wp-content/$part" ]; then
+		echo "Missing wp-content/$part: run \`npm ci && npm run build\` in the checkout, then seed again." >&2
+		exit 1
+	fi
+done
+
 if ! wp core is-installed 2>/dev/null; then
 	wp core install \
 		--url="$WP_URL" \
