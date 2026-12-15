@@ -32,7 +32,8 @@ jobs:
             - run: npm run lint:js
             - run: npm run lint:css
             - run: npm run format:check
-            - run: npm run test:unit
+            # The unit tests, failing if coverage drops under the thresholds in vitest.config.mjs.
+            - run: npm run test:coverage
             - run: npm run test:stub
             - run: npm run test:playground
             - run: npm run build
