@@ -174,7 +174,7 @@ final class Estimate_Service {
 		}
 
 		$result = $this->estimator->estimate( $this->model_request( $request ) );
-		$output = $result->checked();
+		$output = $result->output();
 
 		if ( null === $output ) {
 			return $this->save_for_pricing_by_hand( $request, $visitor_hash, 'unavailable', $result->meta() );
@@ -270,7 +270,7 @@ final class Estimate_Service {
 
 		$answers = array_merge( array_map( 'strval', Lead_Repository::decode( $lead['answers'] ) ), $answers );
 		$result  = $this->estimator->estimate( $this->model_request( $this->request_from_lead( $lead ) ), $answers );
-		$output  = $result->checked();
+		$output  = $result->output();
 		$priced  = null !== $output && 'estimate' === $output['status']
 			? ( new Estimate_Presenter( $this->book ) )->build( $output, $lead['project_type'] )
 			: null;

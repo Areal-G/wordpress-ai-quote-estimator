@@ -11,6 +11,7 @@ namespace AlderFinch\Estimates\Tests;
 
 use AlderFinch\Estimates\Ai\Claude_Client;
 use AlderFinch\Estimates\Ai\Claude_Result;
+use AlderFinch\Estimates\Ai\Estimate_Outcome;
 use AlderFinch\Estimates\Ai\Estimate_Prompt;
 use AlderFinch\Estimates\Ai\Estimator;
 use AlderFinch\Estimates\Plugin;
@@ -56,7 +57,7 @@ final class ClaudeClientTest extends Test_Case {
 	/**
 	 * Runs the estimator for the kitchen.
 	 */
-	private function estimate(): Claude_Result {
+	private function estimate(): Estimate_Outcome {
 		return ( new Estimator( Plugin::instance()->settings(), Price_Book::bundled() ) )->estimate( $this->model_request() );
 	}
 
@@ -173,8 +174,8 @@ final class ClaudeClientTest extends Test_Case {
 		$result = $this->estimate();
 		$meta   = $result->meta();
 
-		$this->assertNotNull( $result->checked() );
-		$this->assertSame( 'estimate', $result->checked()['status'] );
+		$this->assertNotNull( $result->output() );
+		$this->assertSame( 'estimate', $result->output()['status'] );
 		$this->assertSame( 'claude-opus-5-5', $meta['model'] );
 		$this->assertSame( 2940, $meta['input_tokens'] );
 		$this->assertSame( 1120, $meta['output_tokens'] );
@@ -216,7 +217,7 @@ final class ClaudeClientTest extends Test_Case {
 	public function test_recorded_answers_decode( string $fixture, string $status ): void {
 		$this->api_answers = array( $this->claude_answer( $fixture ) );
 
-		$this->assertSame( $status, $this->estimate()->checked()['status'] ?? null );
+		$this->assertSame( $status, $this->estimate()->output()['status'] ?? null );
 	}
 
 	/**
@@ -279,7 +280,7 @@ final class ClaudeClientTest extends Test_Case {
 		$result            = $this->estimate();
 
 		$this->assertFalse( $result->is_ok() );
-		$this->assertNull( $result->checked() );
+		$this->assertNull( $result->output() );
 		$this->assertSame( $expected[ $kind ], $result->error() );
 		$this->assertCount( 1, $this->api_calls, 'One request, no retries.' );
 	}
@@ -318,6 +319,35 @@ final class ClaudeClientTest extends Test_Case {
 
 		$this->assertSame( 500, $meta['http_status'] );
 		$this->assertSame( 'req_500', $meta['request_id'] );
+	}
+
+	public function test_the_estimator_takes_its_client_from_the_factory(): void {
+		$made = array();
+		$book = Price_Book::bundled();
+
+		$outcome = ( new Estimator(
+			Plugin::instance()->settings(),
+			$book,
+			static function ( string $api_key, string $model ) use ( &$made ): Claude_Client {
+				$made[] = array( $api_key, $model );
+
+				return new Claude_Client( $api_key, $model, 'https://api.example.test' );
+			}
+		) )->estimate( $this->model_request() );
+
+		$this->assertSame( array( array( self::API_KEY, 'claude-opus-5-5' ) ), $made );
+		$this->assertSame( 'https://api.example.test/v1/messages', $this->api_calls[0]['url'] );
+		$this->assertSame( 'estimate', $outcome->output()['status'] ?? null );
+	}
+
+	public function test_an_outcome_is_ok_only_with_a_checked_answer(): void {
+		$this->api_answers = array( $this->claude_answer_with_text( '{"status":"estimate"}' ) );
+
+		$outcome = $this->estimate();
+
+		$this->assertFalse( $outcome->is_ok(), 'The API answered, but the answer failed the checks.' );
+		$this->assertNull( $outcome->output() );
+		$this->assertSame( Claude_Result::INVALID_OUTPUT, $outcome->error() );
 	}
 
 	public function test_no_key_means_no_request(): void {
