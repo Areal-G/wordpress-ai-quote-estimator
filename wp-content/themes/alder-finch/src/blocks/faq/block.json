@@ -4,7 +4,7 @@
 	"name": "alder-finch/faq",
 	"version": "1.0.0",
 	"title": "Questions and answers",
-	"category": "text",
+	"category": "alder-finch",
 	"icon": "editor-help",
 	"description": "Questions that open to show their answer. Also published as FAQ structured data for search engines.",
 	"keywords": ["faq", "questions", "answers"],
