@@ -13,7 +13,8 @@ import { __, sprintf } from '@wordpress/i18n';
  * Internal dependencies
  */
 import ItemActions from '../../shared/item-actions';
-import { moveItem, updateItem, withoutItem } from '../../shared/items';
+import { updateItem } from '../../shared/items';
+import useItemList from '../../shared/use-item-list';
 
 const NEW_STEP = { label: '', title: '', text: '' };
 
@@ -27,9 +28,6 @@ const NEW_STEP = { label: '', title: '', text: '' };
  */
 export default function Edit({ attributes, setAttributes }) {
 	const { layout, steps } = attributes;
-	const blockProps = useBlockProps({
-		className: `wp-block-alder-finch-process-steps--${layout}`,
-	});
 	const setSteps = (next) => setAttributes({ steps: next });
 	const change = (index, field) => (value) =>
 		setSteps(updateItem(steps, index, { [field]: value }));
@@ -37,6 +35,14 @@ export default function Edit({ attributes, setAttributes }) {
 		step.title ||
 		/* translators: %d: position of the step. */
 		sprintf(__('Step %d', 'alder-finch'), index + 1);
+	const fieldName = (label, index) =>
+		/* translators: 1: position of the step. 2: field, for example "title". */
+		sprintf(__('Step %1$d %2$s', 'alder-finch'), index + 1, label);
+	const list = useItemList(steps, setSteps, { nameOf, newItem: NEW_STEP });
+	const blockProps = useBlockProps({
+		ref: list.canvasRef,
+		className: `wp-block-alder-finch-process-steps--${layout}`,
+	});
 
 	return (
 		<>
@@ -67,30 +73,35 @@ export default function Edit({ attributes, setAttributes }) {
 					title={__('Order', 'alder-finch')}
 					initialOpen={false}
 				>
-					{steps.map((step, index) => (
-						<div key={index} className="alder-finch-editor-row">
-							<p>{nameOf(step, index)}</p>
-							<ItemActions
-								index={index}
-								count={steps.length}
-								label={nameOf(step, index)}
-								onMove={(to) =>
-									setSteps(moveItem(steps, index, to))
-								}
-								onDelete={() =>
-									setSteps(withoutItem(steps, index))
-								}
-							/>
-						</div>
-					))}
+					<div ref={list.containerRef}>
+						{steps.map((step, index) => (
+							<div
+								key={list.keys[index]}
+								className="alder-finch-editor-row"
+								{...list.rowProps(index)}
+							>
+								<p>{nameOf(step, index)}</p>
+								<ItemActions
+									index={index}
+									count={steps.length}
+									label={nameOf(step, index)}
+									onMove={(to, action) =>
+										list.move(index, to, action)
+									}
+									onDelete={() => list.remove(index)}
+								/>
+							</div>
+						))}
+					</div>
 				</PanelBody>
 			</InspectorControls>
 			<div {...blockProps}>
 				<ol className="wp-block-alder-finch-process-steps__list">
 					{steps.map((step, index) => (
 						<li
-							key={index}
+							key={list.keys[index]}
 							className="wp-block-alder-finch-process-steps__step"
+							{...list.rowProps(index)}
 						>
 							{layout === 'numbered' ? (
 								<span
@@ -103,7 +114,10 @@ export default function Edit({ attributes, setAttributes }) {
 								<RichText
 									tagName="span"
 									className="wp-block-alder-finch-process-steps__label"
-									aria-label={__('Step label', 'alder-finch')}
+									aria-label={fieldName(
+										__('label', 'alder-finch'),
+										index
+									)}
 									placeholder={__('Week 1', 'alder-finch')}
 									allowedFormats={[]}
 									withoutInteractiveFormatting
@@ -114,7 +128,10 @@ export default function Edit({ attributes, setAttributes }) {
 							<p className="wp-block-alder-finch-process-steps__body">
 								<RichText
 									tagName="strong"
-									aria-label={__('Step title', 'alder-finch')}
+									aria-label={fieldName(
+										__('title', 'alder-finch'),
+										index
+									)}
 									placeholder={__(
 										'Free site visit.',
 										'alder-finch'
@@ -126,9 +143,9 @@ export default function Edit({ attributes, setAttributes }) {
 								/>{' '}
 								<RichText
 									tagName="span"
-									aria-label={__(
-										'Step detail',
-										'alder-finch'
+									aria-label={fieldName(
+										__('detail', 'alder-finch'),
+										index
 									)}
 									placeholder={__(
 										'What happens in this step.',
@@ -145,7 +162,8 @@ export default function Edit({ attributes, setAttributes }) {
 				</ol>
 				<Button
 					variant="secondary"
-					onClick={() => setSteps([...steps, { ...NEW_STEP }])}
+					data-af-add
+					onClick={() => list.add()}
 				>
 					{__('Add a step', 'alder-finch')}
 				</Button>
