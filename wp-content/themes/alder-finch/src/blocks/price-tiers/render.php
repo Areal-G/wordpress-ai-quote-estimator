@@ -2,7 +2,8 @@
 /**
  * Price tiers: levels of work for one service, with a price range each.
  *
- * Tiers::valid() decides which tiers show, the same rule the Service structured data uses.
+ * Tiers::for_block() decides which tiers show and what they cost, the same rule the Service structured data
+ * uses. A block linked to a project type shows the price book's prices.
  *
  * @package AlderFinch
  *
@@ -17,7 +18,7 @@ use AlderFinch\Theme\Tiers;
 
 defined( 'ABSPATH' ) || exit;
 
-$alder_finch_tiers = Tiers::valid( is_array( $attributes['tiers'] ?? null ) ? $attributes['tiers'] : array() );
+$alder_finch_tiers = Tiers::for_block( $attributes );
 
 if ( array() === $alder_finch_tiers ) {
 	return;

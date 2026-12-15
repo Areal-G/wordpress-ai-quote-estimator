@@ -25,13 +25,23 @@ final class Content_Blocks {
 	private const MAX_DEPTH = 3;
 
 	/**
+	 * Parsed content of this request, keyed by a hash of the content. The H1 check, the meta description and
+	 * the structured data all read the same page, so it is parsed once.
+	 *
+	 * @var array<string, list<array<string, mixed>>>
+	 */
+	private static array $parsed = array();
+
+	/**
 	 * Parses content and replaces every registered pattern block with the pattern's blocks.
 	 *
 	 * @param string $content Post content.
 	 * @return list<array<string, mixed>>
 	 */
 	public static function parse( string $content ): array {
-		return self::expand( parse_blocks( $content ), 0 );
+		$key = md5( $content );
+
+		return self::$parsed[ $key ] ??= self::expand( parse_blocks( $content ), 0 );
 	}
 
 	/**

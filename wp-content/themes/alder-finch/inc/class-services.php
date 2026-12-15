@@ -9,15 +9,22 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Theme;
 
+use AlderFinch\Estimates\Plugin;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One list read by the header menus, the home page, the service pages and the prices page,
- * so a price changes in one place. Tier prices match the estimate plugin's price book.
+ * One list read by the header menus, the home page, the service pages and the prices page.
+ *
+ * The words (names, summaries, what each tier includes) live here. The prices come from the estimate plugin's
+ * price book when the plugin is active, so the owner changes a price once, in Estimates › Price book, and the
+ * pages, the menus, the result's range bar and the structured data all follow. The prices below are the
+ * fallback for a site without the plugin; they match the price book that ships with it.
  *
  * @phpstan-type Tier array{name: string, low: int, high: int, summary: string, features: list<string>, duration: string, featured: bool}
  * @phpstan-type Service array{
  *     key: string,
+ *     project_type: string,
  *     title: string,
  *     path: string,
  *     image: string,
@@ -25,8 +32,7 @@ defined( 'ABSPATH' ) || exit;
  *     summary: string,
  *     menu_text: string,
  *     typical_label: string,
- *     typical_low: int,
- *     typical_high: int|null,
+ *     open_ended: bool,
  *     typical_time: string,
  *     time: string,
  *     tiers: non-empty-list<Tier>
@@ -35,15 +41,21 @@ defined( 'ABSPATH' ) || exit;
 final class Services {
 
 	/**
-	 * Every service, in menu order.
+	 * Filter for the tier prices of one service: receives the list of {low, high} pairs, by tier position, and
+	 * the service key.
+	 */
+	public const PRICES_FILTER = 'alder_finch_tier_prices';
+
+	/**
+	 * Every service, in menu order, with prices from the price book.
 	 *
 	 * @return non-empty-list<Service>
 	 */
 	public static function all(): array {
 		return array(
-			self::kitchen(),
-			self::bathroom(),
-			self::whole_home(),
+			self::with_prices( self::kitchen() ),
+			self::with_prices( self::bathroom() ),
+			self::with_prices( self::whole_home() ),
 		);
 	}
 
@@ -81,14 +93,31 @@ final class Services {
 	}
 
 	/**
-	 * Range for menus: "$18k–$110k", or "from $90k" for open-ended work.
+	 * The tier most people ask for: the featured one, or the first.
+	 *
+	 * @param array $service A service from all().
+	 * @phpstan-param Service $service
+	 * @return Tier
+	 */
+	public static function typical_tier( array $service ): array {
+		foreach ( $service['tiers'] as $tier ) {
+			if ( $tier['featured'] ) {
+				return $tier;
+			}
+		}
+
+		return $service['tiers'][0];
+	}
+
+	/**
+	 * Range for menus: "$18k–$110k", or "From $90k" for open-ended work.
 	 *
 	 * @param array $service A service from all().
 	 * @phpstan-param Service $service
 	 */
 	public static function menu_price( array $service ): string {
 		$span = self::span( $service );
-		if ( null === $service['typical_high'] ) {
+		if ( $service['open_ended'] ) {
 			/* translators: %s: lowest price, for example "$90k". */
 			return sprintf( __( 'From %s', 'alder-finch' ), Money::short( $span['low'] ) );
 		}
@@ -97,17 +126,20 @@ final class Services {
 	}
 
 	/**
-	 * Typical range for cards: "$38k–$85k", or "$90k" for open-ended work.
+	 * Typical range for cards and the service hero: the featured tier's range ("$38k–$65k", the same figures as
+	 * its "Most asked for" card), or the lowest price ("$90k") for open-ended work.
 	 *
 	 * @param array $service A service from all().
 	 * @phpstan-param Service $service
 	 */
 	public static function typical_price( array $service ): string {
-		if ( null === $service['typical_high'] ) {
-			return Money::short( $service['typical_low'] );
+		if ( $service['open_ended'] ) {
+			return Money::short( self::span( $service )['low'] );
 		}
 
-		return Money::short_range( $service['typical_low'], $service['typical_high'] );
+		$tier = self::typical_tier( $service );
+
+		return Money::short_range( $tier['low'], $tier['high'] );
 	}
 
 	/**
@@ -125,7 +157,7 @@ final class Services {
 	}
 
 	/**
-	 * Tiers in the shape the price-tiers block stores.
+	 * Tiers in the shape the price-tiers block shows.
 	 *
 	 * @param string $key Service key.
 	 * @return list<Tier>
@@ -137,6 +169,85 @@ final class Services {
 	}
 
 	/**
+	 * The service whose price-book project type is the one given, if any.
+	 *
+	 * @param string $project_type Price-book project type, for example "several".
+	 * @return Service|null
+	 */
+	public static function for_project_type( string $project_type ): ?array {
+		foreach ( self::all() as $service ) {
+			if ( $service['project_type'] === $project_type ) {
+				return $service;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * A service with each tier's low and high replaced by the price book's, matched by position. Tiers the price
+	 * book has no valid price for keep the theme's own.
+	 *
+	 * @param array $service A service as defined below.
+	 * @phpstan-param Service $service
+	 * @return Service
+	 */
+	private static function with_prices( array $service ): array {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The constant holds alder_finch_tier_prices.
+		$prices = apply_filters( self::PRICES_FILTER, self::price_book_prices( $service['project_type'] ), $service['key'] );
+		if ( ! is_array( $prices ) ) {
+			return $service;
+		}
+
+		foreach ( $service['tiers'] as $index => $tier ) {
+			$price = $prices[ $index ] ?? null;
+			$low   = is_array( $price ) ? ( $price['low'] ?? null ) : null;
+			$high  = is_array( $price ) ? ( $price['high'] ?? null ) : null;
+			if ( is_int( $low ) && is_int( $high ) && $low > 0 && $high >= $low ) {
+				$service['tiers'][ $index ] = array_merge(
+					$tier,
+					array(
+						'low'  => $low,
+						'high' => $high,
+					)
+				);
+			}
+		}
+
+		return $service;
+	}
+
+	/**
+	 * Tier prices from the estimate plugin's price book, by position, or none when the plugin is not active.
+	 *
+	 * @param string $project_type Price-book project type.
+	 * @return list<array{low: int, high: int}>
+	 */
+	private static function price_book_prices( string $project_type ): array {
+		static $cache = array();
+
+		if ( ! class_exists( Plugin::class ) ) {
+			return array();
+		}
+
+		if ( ! isset( $cache[ $project_type ] ) ) {
+			$tiers = Plugin::instance()->price_book()->tiers( $project_type );
+
+			$cache[ $project_type ] = array_values(
+				array_map(
+					static fn( array $tier ): array => array(
+						'low'  => (int) $tier['low'],
+						'high' => (int) $tier['high'],
+					),
+					$tiers
+				)
+			);
+		}
+
+		return $cache[ $project_type ];
+	}
+
+	/**
 	 * Kitchen remodels.
 	 *
 	 * @return Service
@@ -144,16 +255,16 @@ final class Services {
 	private static function kitchen(): array {
 		return array(
 			'key'           => 'kitchen',
+			'project_type'  => 'kitchen',
 			'title'         => __( 'Kitchen remodels', 'alder-finch' ),
 			'path'          => '/kitchen-remodels/',
 			'image'         => 'cabinet',
 			'image_alt'     => __( 'White shaker cabinets, a steel range and a quartz island', 'alder-finch' ),
-			'summary'       => __( 'Layout changes, cabinets, counters, lighting and flooring, with one crew from strip-out to handover.', 'alder-finch' ),
+			'summary'       => __( 'Layout changes, cabinets, counters, lighting and flooring, with one crew from demolition to final walk-through.', 'alder-finch' ),
 			'menu_text'     => __( 'Layouts, cabinets, counters, lighting.', 'alder-finch' ),
 			'typical_label' => __( 'Most kitchens', 'alder-finch' ),
-			'typical_low'   => 38000,
-			'typical_high'  => 85000,
-			'typical_time'  => __( '6–10 weeks', 'alder-finch' ),
+			'open_ended'    => false,
+			'typical_time'  => __( '6–8 weeks', 'alder-finch' ),
 			'time'          => __( '3–12 weeks', 'alder-finch' ),
 			'tiers'         => array(
 				self::tier(
@@ -208,6 +319,7 @@ final class Services {
 	private static function bathroom(): array {
 		return array(
 			'key'           => 'bathroom',
+			'project_type'  => 'bathroom',
 			'title'         => __( 'Bathroom remodels', 'alder-finch' ),
 			'path'          => '/bathroom-remodels/',
 			'image'         => 'bath',
@@ -215,9 +327,8 @@ final class Services {
 			'summary'       => __( 'Walk-in showers, tub-to-shower swaps, heated floors and full waterproofing behind every tile.', 'alder-finch' ),
 			'menu_text'     => __( 'Walk-in showers, heated floors, tile.', 'alder-finch' ),
 			'typical_label' => __( 'Most bathrooms', 'alder-finch' ),
-			'typical_low'   => 16000,
-			'typical_high'  => 42000,
-			'typical_time'  => __( '3–6 weeks', 'alder-finch' ),
+			'open_ended'    => false,
+			'typical_time'  => __( '3–5 weeks', 'alder-finch' ),
 			'time'          => __( '3–6 weeks', 'alder-finch' ),
 			'tiers'         => array(
 				self::tier(
@@ -226,7 +337,7 @@ final class Services {
 					22000,
 					__( 'Same layout. New surfaces and fixtures.', 'alder-finch' ),
 					array(
-						__( 'New vanity, toilet and taps', 'alder-finch' ),
+						__( 'New vanity, toilet and faucets', 'alder-finch' ),
 						__( 'Tub-to-shower swap or new surround', 'alder-finch' ),
 						__( 'Floor and wall tile', 'alder-finch' ),
 						__( 'Quiet fan and new lighting', 'alder-finch' ),
@@ -272,15 +383,15 @@ final class Services {
 	private static function whole_home(): array {
 		return array(
 			'key'           => 'whole-home',
+			'project_type'  => 'several',
 			'title'         => __( 'Whole-home renovations', 'alder-finch' ),
 			'path'          => '/whole-home-renovations/',
 			'image'         => 'living',
 			'image_alt'     => __( 'Open living room with a timber ceiling and a large sofa', 'alder-finch' ),
-			'summary'       => __( 'Opening up walls, basements made liveable, and several rooms planned as one project.', 'alder-finch' ),
+			'summary'       => __( 'Opening up walls, basements made livable, and several rooms planned as one project.', 'alder-finch' ),
 			'menu_text'     => __( 'Walls opened, basements, several rooms.', 'alder-finch' ),
 			'typical_label' => __( 'Usually from', 'alder-finch' ),
-			'typical_low'   => 90000,
-			'typical_high'  => null,
+			'open_ended'    => true,
 			'typical_time'  => __( '3–6 months', 'alder-finch' ),
 			'time'          => __( '3–6 months', 'alder-finch' ),
 			'tiers'         => array(
@@ -317,7 +428,7 @@ final class Services {
 					260000,
 					__( 'Every room, from a finished basement up.', 'alder-finch' ),
 					array(
-						__( 'Basement made liveable', 'alder-finch' ),
+						__( 'Basement made livable', 'alder-finch' ),
 						__( 'Insulation, windows and doors', 'alder-finch' ),
 						__( 'Wiring and plumbing brought to code', 'alder-finch' ),
 						__( 'Staged so you can plan around it', 'alder-finch' ),

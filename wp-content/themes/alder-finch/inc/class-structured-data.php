@@ -35,6 +35,10 @@ final class Structured_Data {
 	 * Prints the graph for the current request.
 	 */
 	public function print_graph(): void {
+		if ( ! Social_Meta::theme_prints_tags() ) {
+			return;
+		}
+
 		$json = wp_json_encode(
 			array(
 				'@context' => 'https://schema.org',
@@ -79,6 +83,10 @@ final class Structured_Data {
 	 * One Service node per price-tiers block on the page. A block names its service; on a page with a single
 	 * block the page title is used when it does not.
 	 *
+	 * A block linked to a service that has its own page (the kitchen tiers on the prices page, say) describes
+	 * that page's service: same @id and url everywhere, so search engines see one kitchen service, not one per
+	 * page that lists its prices.
+	 *
 	 * @param string $home Site home URL.
 	 * @return list<array<string, mixed>>
 	 */
@@ -88,22 +96,20 @@ final class Structured_Data {
 			return array();
 		}
 
-		$url    = (string) get_permalink( $post );
-		$blocks = Service_Schema::find_tier_blocks( Content_Blocks::parse( $post->post_content ) );
-		$nodes  = array();
+		$page_url = (string) get_permalink( $post );
+		$blocks   = Service_Schema::find_tier_blocks( Content_Blocks::parse( $post->post_content ) );
+		$nodes    = array();
 		foreach ( $blocks as $index => $attributes ) {
 			$name = is_string( $attributes['service'] ?? null ) ? $attributes['service'] : '';
 			if ( '' === $name && 1 === count( $blocks ) ) {
 				$name = wp_strip_all_tags( get_the_title( $post ) );
 			}
 
-			$node = Service_Schema::build(
-				$name,
-				$url . '#service-' . ( $index + 1 ),
-				$url,
-				Business_Schema::id( $home ),
-				is_array( $attributes['tiers'] ?? null ) ? $attributes['tiers'] : array()
-			);
+			$service = Tiers::linked_service( $attributes );
+			$url     = null === $service ? $page_url : home_url( $service['path'] );
+			$id      = null === $service ? $page_url . '#service-' . ( $index + 1 ) : Service_Schema::id( $url );
+
+			$node = Service_Schema::build( $name, $id, $url, Business_Schema::id( $home ), Tiers::for_block( $attributes ) );
 			if ( null !== $node ) {
 				$nodes[] = $node;
 			}

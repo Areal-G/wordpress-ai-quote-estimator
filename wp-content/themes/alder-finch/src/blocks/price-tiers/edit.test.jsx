@@ -3,12 +3,18 @@
  */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Internal dependencies
  */
-import Edit, { MAX_TIERS, isShown, setFeatured, toDollars } from './edit';
+import Edit, {
+	MAX_TIERS,
+	isShown,
+	setFeatured,
+	toDollars,
+	withLinkedPrices,
+} from './edit';
 
 vi.mock('@wordpress/block-editor', async () =>
 	(await import('../../test/block-editor')).blockEditorMock()
@@ -195,5 +201,66 @@ describe('price tier helpers', () => {
 		expect(
 			setFeatured(TIERS, 1, false).map((tier) => tier.featured)
 		).toEqual([false, false]);
+	});
+
+	describe('linked to the price book', () => {
+		beforeEach(() => {
+			window.alderFinchTierPrices = {
+				kitchen: {
+					title: 'Kitchen remodels',
+					prices: [{ low: 20000, high: 31000 }],
+				},
+			};
+		});
+
+		afterEach(() => {
+			delete window.alderFinchTierPrices;
+		});
+
+		it('shows the price book prices by position and drops tiers it has no price for', () => {
+			renderEdit({ projectType: 'kitchen' });
+
+			expect(screen.getByText('$20k–$31k')).toBeInTheDocument();
+			expect(
+				screen.queryByText('Remodel', { selector: 'h3' })
+			).toBeNull();
+		});
+
+		it('replaces the price fields with where the price comes from', async () => {
+			renderEdit({ projectType: 'kitchen' });
+
+			await openPanel('Refresh');
+			expect(
+				screen.queryByRole('textbox', { name: 'From (whole dollars)' })
+			).toBeNull();
+			expect(
+				screen.getByText('Price from the price book: $20k–$31k')
+			).toBeInTheDocument();
+		});
+
+		it('links a block from the Prices list', async () => {
+			const { setAttributes } = renderEdit();
+
+			await userEvent.selectOptions(
+				screen.getByRole('combobox', { name: 'Prices' }),
+				'kitchen'
+			);
+
+			expect(setAttributes).toHaveBeenCalledWith({
+				projectType: 'kitchen',
+			});
+		});
+
+		it('puts each price on the tier in the same position', () => {
+			expect(
+				withLinkedPrices(TIERS, { prices: [{ low: 1, high: 2 }] }).map(
+					(tier) => [tier.low, tier.high]
+				)
+			).toEqual([
+				[1, 2],
+				[0, 0],
+			]);
+			expect(withLinkedPrices(TIERS, null)).toBe(TIERS);
+		});
 	});
 });

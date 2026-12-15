@@ -9,12 +9,17 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Theme;
 
+use AlderFinch\Estimates\Money as Plugin_Money;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Formats whole US dollars. The editor's preview uses the same rules (src/shared/money.js).
+ * Formats whole US dollars. Full amounts go through the estimates plugin's Money class when it is active, so the
+ * site, the plugin's screens and its emails write them the same way. Short amounts ("$18k", "$1.5k") follow the
+ * same rules as the editor preview (src/shared/money.js) and the plugin's front-end formatter.
  */
 final class Money {
+
 
 	/**
 	 * Full amount with thousands separators: 30300 becomes "$30,300".
@@ -22,6 +27,10 @@ final class Money {
 	 * @param int $dollars Whole dollars.
 	 */
 	public static function full( int $dollars ): string {
+		if ( class_exists( Plugin_Money::class ) ) {
+			return Plugin_Money::format( $dollars );
+		}
+
 		return '$' . number_format( $dollars );
 	}
 
