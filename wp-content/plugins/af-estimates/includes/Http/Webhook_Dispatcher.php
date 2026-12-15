@@ -230,7 +230,7 @@ final class Webhook_Dispatcher {
 				'estimate'    => array(
 					'low'      => 30300,
 					'high'     => 42700,
-					'currency' => 'USD',
+					'currency' => Price_Book::CURRENCY,
 					'pricing'  => 'ai',
 				),
 			)
