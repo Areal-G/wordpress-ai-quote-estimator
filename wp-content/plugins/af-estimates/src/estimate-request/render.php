@@ -42,11 +42,68 @@ if ( ! $af_types ) {
 	return;
 }
 
+/**
+ * Loads one of the block's front-end bundles, built next to this file. The hero card and the full form load
+ * different files, so a page with only the card never downloads the form's script, translations or styles.
+ * Scripts go in the footer and are deferred, so nothing here blocks the page from drawing.
+ *
+ * @param string $bundle     `handoff` or `form`.
+ * @param bool   $with_style Whether the bundle has its own stylesheet.
+ */
+$af_load_bundle = static function ( string $bundle, bool $with_style ): void {
+	$handle = 'af-estimates-' . $bundle;
+
+	if ( ! wp_script_is( $handle, 'registered' ) ) {
+		/**
+		 * The bundle's dependencies and version, written by the build next to it.
+		 *
+		 * @var array{dependencies: list<non-empty-string>, version: string} $asset
+		 */
+		$asset = require __DIR__ . '/' . $bundle . '.asset.php';
+		/**
+		 * Never empty: the URL always ends in the file name.
+		 *
+		 * @var non-empty-string $src
+		 */
+		$src = plugins_url( $bundle . '.js', __FILE__ );
+
+		wp_register_script(
+			$handle,
+			$src,
+			$asset['dependencies'],
+			$asset['version'],
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+		// Translations make wp-i18n a dependency, so only bundles with text of their own ask for them.
+		if ( in_array( 'wp-i18n', $asset['dependencies'], true ) ) {
+			wp_set_script_translations( $handle, 'af-estimates' );
+		}
+
+		if ( $with_style ) {
+			// After the block's own stylesheet, whose rules the form's build on.
+			$base_style = generate_block_asset_handle( 'af-estimates/estimate-request', 'style' );
+			wp_register_style( $handle, plugins_url( $bundle . '.css', __FILE__ ), array( $base_style ), $asset['version'] );
+			wp_style_add_data( $handle, 'rtl', 'replace' );
+			// With a path WordPress can print the file inline, within the site's inline-styles budget.
+			wp_style_add_data( $handle, 'path', __DIR__ . '/' . $bundle . '.css' );
+		}
+	}
+
+	wp_enqueue_script( $handle );
+	if ( $with_style ) {
+		wp_enqueue_style( $handle );
+	}
+};
+
 if ( 'compact' === $af_variant ) {
 	$af_page_url = (string) ( $attributes['estimatePageUrl'] ?? '' );
 	if ( '' === $af_page_url ) {
 		return;
 	}
+	$af_load_bundle( 'handoff', false );
 	?>
 	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'af-estimate af-estimate--compact' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core escapes every attribute. ?>>
 		<form class="af-estimate__card" action="<?php echo esc_url( $af_page_url ); ?>" method="get" data-af-handoff>
@@ -75,6 +132,8 @@ if ( 'compact' === $af_variant ) {
 	<?php
 	return;
 }
+
+$af_load_bundle( 'form', true );
 
 $af_heading_text = trim( (string) ( $attributes['heading'] ?? '' ) );
 $af_heading_text = '' !== $af_heading_text ? $af_heading_text : __( 'Tell us about the job', 'af-estimates' );

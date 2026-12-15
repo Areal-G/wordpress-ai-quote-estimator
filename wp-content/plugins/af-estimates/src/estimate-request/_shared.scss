@@ -1,0 +1,44 @@
+// Shared by the hero card's stylesheet (style.scss) and the full form's
+// (form.scss). Colors and fonts come only from the theme's presets; the few
+// in-between shades are mixed from them, so a palette change carries through.
+
+@function color($slug) {
+	@return var(--wp--preset--color--#{$slug});
+}
+
+// A shade between two presets: `blend(muted, 70%, surface)`.
+@function blend($slug, $amount, $other) {
+	@return color-mix(in srgb, #{color($slug)} $amount, #{color($other)});
+}
+
+@function font($slug) {
+	@return var(--wp--preset--font-family--#{$slug});
+}
+
+// Container widths, not viewport widths: the block can sit in a narrow column.
+$wide: 900px;
+$medium: 560px;
+$narrow: 480px;
+
+$radius-control: 10px;
+$radius-card: 16px;
+$radius-big: 20px;
+$card-shadow: color-mix(in srgb, #{color(ink)} 35%, transparent);
+
+@mixin heading {
+	margin: 0;
+	font-family: font(heading);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: color(ink);
+}
+
+@mixin card {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 28px;
+	background: color(surface);
+	border: 1px solid color(line);
+	border-radius: $radius-big;
+}

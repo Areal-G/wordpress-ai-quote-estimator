@@ -90,6 +90,25 @@ The API key comes from the `AF_ESTIMATES_API_KEY` constant in `wp-config.php` wh
 settings page, where it is stored encrypted with libsodium and a key derived from the site's salts. The base URL is
 `https://api.anthropic.com`, or `AF_ESTIMATES_API_BASE` (the Docker stack points it at the stand-in server).
 
+## Estimate block
+
+`af-estimates/estimate-request` is a dynamic block: `render.php` prints the whole form, labelled and usable before any
+script runs, and a small view script adds the checks, the progress view and the result.
+
+- **Two bundles.** The short hero card on the home and service pages loads `handoff.js` (under 1 KB, no dependencies)
+  and the block's base stylesheet. Only the full form loads `form.js` (with `wp-i18n`) and `form.css`. `render.php`
+  enqueues the bundle it needs, in the footer and deferred, because a `viewScript` in `block.json` would load the full
+  form on every page with the card. `webpack.config.js` adds the two entries to the wp-scripts build.
+- **One source for words and rules.** The choices come from `Labels`, the limits from `Request_Validator`, and both
+  reach the browser in `data-af-config`, so the form, the emails, the admin and the client-side checks agree.
+  `tests/phpunit/BlockRenderTest.php` renders the block and fails when the HTML the JS tests use no longer matches.
+- **Plain DOM, not the Interactivity API.** The form has one short-lived flow (send, wait, show one of seven answers),
+  no shared state between blocks and no client-side navigation, so a store and directives would add their runtime to
+  every page with the block without removing code. The view builds nodes with `textContent` only, so nothing from an
+  answer is ever read as HTML.
+- **Nonce.** Signed-in users get a REST nonce in the config and send it as `X-WP-Nonce`. Visitors get none, so a
+  cached page never carries an expired one.
+
 ## Data
 
 | Table               | Holds                                                                                              |
