@@ -14,7 +14,7 @@
 	display: block;
 	width: 100%;
 	height: auto;
-	border-radius: 14px;
+	border-radius: var(--wp--custom--radius--card);
 	object-fit: cover;
 }
 
@@ -34,16 +34,19 @@
 	place-items: center;
 	aspect-ratio: 4 / 5;
 	border: 1px dashed var(--wp--custom--color--line-strong);
-	border-radius: 14px;
+	border-radius: var(--wp--custom--radius--card);
 	color: var(--wp--preset--color--muted);
 }
 
 // Grid: three tall photos a row.
 .wp-block-alder-finch-project-gallery--grid {
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	// Two to a row on phones, so a long gallery stays a short page.
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--wp--preset--spacing--40);
 
 	@media (min-width: 782px) {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--wp--preset--spacing--50);
 	}
 
 	.wp-block-alder-finch-project-gallery__image {

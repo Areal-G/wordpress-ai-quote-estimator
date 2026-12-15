@@ -35,7 +35,9 @@ final class Theme {
 	public function register(): void {
 		add_action( 'after_setup_theme', array( $this, 'setup' ) );
 		add_action( 'init', array( $this, 'register_blocks' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'add_tier_prices_to_editor' ) );
 		add_action( 'init', array( $this, 'register_pattern_category' ) );
+		add_filter( 'block_categories_all', array( $this, 'add_block_category' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ) );
 		add_action( 'wp_head', array( $this, 'preload_fonts' ), 1 );
 		add_filter( 'styles_inline_size_limit', array( $this, 'inline_size_limit' ) );
@@ -43,9 +45,11 @@ final class Theme {
 		add_filter( 'render_block_core/image', array( Images::class, 'filter_image_block' ), 10, 2 );
 		add_filter( 'block_editor_settings_all', array( Images::class, 'editor_settings' ) );
 		add_filter( 'render_block_core/post-title', array( Page_Title::class, 'filter_post_title' ), 10, 2 );
+		add_filter( 'body_class', array( Page_Title::class, 'filter_body_class' ) );
 
 		( new Structured_Data() )->register();
 		Meta_Description::register();
+		Social_Meta::register();
 	}
 
 	/**
@@ -71,6 +75,32 @@ final class Theme {
 	}
 
 	/**
+	 * Gives the price-tiers editor the prices each service has in the price book, already worked out by
+	 * Services, so the editor shows the same figures the page will.
+	 */
+	public function add_tier_prices_to_editor(): void {
+		$services = array();
+		foreach ( Services::all() as $service ) {
+			$services[ $service['project_type'] ] = array(
+				'title'  => $service['title'],
+				'prices' => array_map(
+					static fn( array $tier ): array => array(
+						'low'  => $tier['low'],
+						'high' => $tier['high'],
+					),
+					$service['tiers']
+				),
+			);
+		}
+
+		wp_add_inline_script(
+			generate_block_asset_handle( 'alder-finch/price-tiers', 'editorScript' ),
+			'window.alderFinchTierPrices = ' . wp_json_encode( $services, Structured_Data::JSON_FLAGS ) . ';',
+			'before'
+		);
+	}
+
+	/**
 	 * Groups the theme's patterns in the inserter.
 	 */
 	public function register_pattern_category(): void {
@@ -78,6 +108,26 @@ final class Theme {
 			'alder-finch',
 			array( 'label' => __( 'Alder & Finch', 'alder-finch' ) )
 		);
+	}
+
+	/**
+	 * Groups the theme's content blocks in the inserter, ahead of the core groups, so the owner finds them together.
+	 * The header, footer and breadcrumbs stay in the core Theme group with the other site blocks.
+	 *
+	 * @param array<int, array<string, mixed>> $categories Block categories.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function add_block_category( array $categories ): array {
+		array_unshift(
+			$categories,
+			array(
+				'slug'  => 'alder-finch',
+				'title' => __( 'Alder & Finch', 'alder-finch' ),
+				'icon'  => null,
+			)
+		);
+
+		return $categories;
 	}
 
 	/**

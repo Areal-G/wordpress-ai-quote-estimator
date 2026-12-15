@@ -13,7 +13,9 @@ namespace AlderFinch\Theme\Tests;
 
 use AlderFinch\Theme\Content_Blocks;
 use AlderFinch\Theme\Meta_Description;
+use AlderFinch\Theme\Navigation;
 use AlderFinch\Theme\Page_Title;
+use AlderFinch\Theme\Social_Meta;
 use AlderFinch\Theme\Structured_Data;
 
 /**
@@ -55,7 +57,8 @@ final class Page_Render_Test extends Page_Case {
 		$this->assertStringContainsString( 'id="af-services-panel"', $html );
 		$this->assertStringContainsString( 'aria-controls="af-phone-menu"', $html );
 		$this->assertStringContainsString( 'id="af-phone-menu" hidden', $html );
-		$this->assertSame( 1, substr_count( $html, 'Licensed, bonded and insured' ) );
+		// The strip and the phone menu's note use the same phrase.
+		$this->assertSame( 2, substr_count( $html, 'Licensed, bonded and insured' ) );
 		$this->assertStringContainsString( 'Open menu', $html );
 		$this->assertStringContainsString( 'href="tel:+12535550142"', $html );
 		$this->assertSame( 2, substr_count( $html, '$18k–$110k' ) );
@@ -75,7 +78,7 @@ final class Page_Render_Test extends Page_Case {
 		$html = do_blocks( '<!-- wp:alder-finch/site-header /-->' );
 
 		$this->assertSame( 2, substr_count( $html, 'aria-current="page"' ) );
-		$this->assertStringNotContainsString( 'is-current', $html );
+		$this->assertStringNotContainsString( 'aria-current="true"', $html );
 
 		$kitchen = get_page_by_path( 'kitchen-remodels' );
 		if ( null === $kitchen ) {
@@ -85,7 +88,82 @@ final class Page_Render_Test extends Page_Case {
 		$html = do_blocks( '<!-- wp:alder-finch/site-header /-->' );
 
 		$this->assertSame( 2, substr_count( $html, 'aria-current="page"' ) );
-		$this->assertStringContainsString( 'af-header__link is-current', $html );
+		$this->assertMatchesRegularExpression( '#<button[^>]*data-af-services-toggle[^>]*aria-current="true"|<button[^>]*aria-current="true"[^>]*data-af-services-toggle#', $html );
+	}
+
+	/**
+	 * The phone menu names its list of services, so a screen reader announces the group.
+	 */
+	public function test_phone_menu_labels_the_services_list(): void {
+		self::visit( self::$child );
+		$html = do_blocks( '<!-- wp:alder-finch/site-header /-->' );
+
+		$this->assertStringContainsString( 'id="af-phone-menu-services"', $html );
+		$this->assertStringContainsString( 'aria-labelledby="af-phone-menu-services"', $html );
+	}
+
+	/**
+	 * The header's page links come from the filter, and anything that is not a link is dropped.
+	 */
+	public function test_menu_pages_filter(): void {
+		$filter = static fn(): array => array(
+			array(
+				'title' => 'Careers',
+				'path'  => '/careers/',
+			),
+			array( 'title' => 'No path' ),
+			'not a link',
+		);
+		add_filter( Navigation::PAGES_FILTER, $filter );
+
+		try {
+			$this->assertSame(
+				array(
+					array(
+						'title' => 'Careers',
+						'path'  => '/careers/',
+					),
+				),
+				Navigation::pages()
+			);
+		} finally {
+			remove_filter( Navigation::PAGES_FILTER, $filter );
+		}
+
+		$this->assertSame( array( 'Our work', 'Prices', 'About' ), array_column( Navigation::pages(), 'title' ) );
+	}
+
+	/**
+	 * A Navigation menu named "Main menu" replaces the theme's page links.
+	 */
+	public function test_menu_pages_come_from_the_main_menu(): void {
+		$menu = wp_insert_post(
+			array(
+				'post_type'    => 'wp_navigation',
+				'post_status'  => 'publish',
+				'post_title'   => Navigation::MENU_TITLE,
+				'post_content' => '<!-- wp:navigation-link {"label":"Our work","url":"/our-work/"} /--><!-- wp:navigation-link {"label":"Blog","url":"http://example.org/blog/"} /-->',
+			)
+		);
+		$this->assertIsInt( $menu );
+
+		try {
+			$this->assertSame(
+				array(
+					array(
+						'title' => 'Our work',
+						'path'  => '/our-work/',
+					),
+					array(
+						'title' => 'Blog',
+						'path'  => '/blog/',
+					),
+				),
+				Navigation::pages()
+			);
+		} finally {
+			wp_delete_post( $menu, true );
+		}
 	}
 
 	/**
@@ -96,6 +174,7 @@ final class Page_Render_Test extends Page_Case {
 
 		$this->assertStringContainsString( 'Rather talk?', $html );
 		$this->assertStringContainsString( '(253) 555-0142', $html );
+		$this->assertStringContainsString( '<span class="screen-reader-text">Call</span>', $html );
 		$this->assertStringNotContainsString( '<nav', $html );
 	}
 
@@ -110,7 +189,35 @@ final class Page_Render_Test extends Page_Case {
 		$this->assertStringContainsString( '2104 N 30th St, Tacoma, WA 98403', $full );
 		$this->assertStringContainsString( 'a demo site', $full );
 		$this->assertSame( 3, substr_count( $full, '<nav' ) );
+		$this->assertStringContainsString( 'href="' . esc_url( home_url( '/about/#visit' ) ) . '"', $full );
 		$this->assertStringNotContainsString( '<nav', $slim );
+	}
+
+	/**
+	 * The footer's columns come from the filter.
+	 */
+	public function test_footer_columns_filter(): void {
+		$filter = static fn(): array => array(
+			array(
+				'title' => 'Elsewhere',
+				'links' => array(
+					array(
+						'title' => 'Houzz',
+						'path'  => '/houzz/',
+					),
+				),
+			),
+		);
+		add_filter( Navigation::FOOTER_FILTER, $filter );
+
+		try {
+			$html = do_blocks( '<!-- wp:alder-finch/site-footer /-->' );
+		} finally {
+			remove_filter( Navigation::FOOTER_FILTER, $filter );
+		}
+
+		$this->assertSame( 1, substr_count( $html, '<nav' ) );
+		$this->assertStringContainsString( '>Houzz</a>', $html );
 	}
 
 	/**
@@ -169,7 +276,8 @@ final class Page_Render_Test extends Page_Case {
 		$service = $graph[2];
 		$this->assertSame( 'Kitchen remodels', $service['name'] );
 		$this->assertCount( 3, $service['offers'] );
-		$this->assertStringEndsWith( '#service-1', $service['@id'] );
+		// The tiers block is linked to the kitchen service, so the node takes the service page's id wherever it shows.
+		$this->assertSame( home_url( '/kitchen-remodels/' ) . '#service', $service['@id'] );
 
 		ob_start();
 		( new Structured_Data() )->print_graph();
@@ -213,5 +321,75 @@ final class Page_Render_Test extends Page_Case {
 
 		self::visit_missing();
 		$this->assertSame( '', Meta_Description::current() );
+	}
+
+	/**
+	 * A plain page, whose title comes from the template, gets the reading-column class; a pattern page does not.
+	 */
+	public function test_prose_page_class(): void {
+		self::visit( self::$child );
+		$this->assertContains( 'af-prose-page', Page_Title::filter_body_class( array() ) );
+
+		self::visit( self::$kitchen );
+		$this->assertNotContains( 'af-prose-page', Page_Title::filter_body_class( array() ) );
+	}
+
+	/**
+	 * Shared links get a title, description, address and a 1200 by 630 image.
+	 */
+	public function test_share_tags(): void {
+		self::visit( self::$kitchen );
+		$tags = array();
+		foreach ( Social_Meta::tags() as $tag ) {
+			$tags[ $tag[1] ] = $tag[2];
+		}
+
+		$this->assertSame( 'website', $tags['og:type'] );
+		$this->assertSame( 'Alder & Finch Renovation', $tags['og:site_name'] );
+		$this->assertStringStartsWith( 'From new fronts and counters', $tags['og:description'] );
+		$this->assertSame( get_permalink( self::$kitchen ), $tags['og:url'] );
+		$this->assertStringEndsWith( '/assets/images/share-1200.jpg', $tags['og:image'] );
+		$this->assertSame( '1200', $tags['og:image:width'] );
+		$this->assertSame( '630', $tags['og:image:height'] );
+		$this->assertSame( 'summary_large_image', $tags['twitter:card'] );
+		$this->assertFileExists( get_theme_file_path( 'assets/images/' . Social_Meta::IMAGE['file'] ) );
+
+		ob_start();
+		Social_Meta::print_tags();
+		$this->assertStringContainsString( '<meta property="og:title" content="', (string) ob_get_clean() );
+	}
+
+	/**
+	 * With an SEO plugin active, the theme prints no description, graph or share tags of its own.
+	 */
+	public function test_steps_aside_for_an_seo_plugin(): void {
+		self::visit( self::$kitchen );
+		$this->assertTrue( Social_Meta::theme_prints_tags() );
+
+		add_filter( Social_Meta::FILTER, '__return_false' );
+		try {
+			ob_start();
+			Social_Meta::print_tags();
+			Meta_Description::print_tag();
+			( new Structured_Data() )->print_graph();
+			$output = (string) ob_get_clean();
+		} finally {
+			remove_filter( Social_Meta::FILTER, '__return_false' );
+		}
+
+		$this->assertSame( '', $output );
+	}
+
+	/**
+	 * The theme's mark is the tab icon until the owner sets a Site Icon.
+	 */
+	public function test_tab_icon(): void {
+		ob_start();
+		Social_Meta::print_icon();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'rel="icon"', $html );
+		$this->assertStringContainsString( 'assets/images/logo.png', $html );
+		$this->assertStringContainsString( 'rel="apple-touch-icon"', $html );
 	}
 }

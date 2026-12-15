@@ -1,6 +1,6 @@
 /*
  * Site-wide styles that theme.json cannot express: icons, section layouts used
- * by the patterns, the footer and small utilities. Every colour, size and space
+ * by the patterns, the footer and small utilities. Every color, size and space
  * comes from a theme.json preset or custom value.
  */
 
@@ -61,11 +61,39 @@ html.af-scroll-lock {
 	overflow: hidden;
 }
 
+/*
+ * One focus ring for the whole site. Brass ink keeps 3:1 against every light
+ * surface; the dark areas switch to brass, which keeps 3:1 against ink and
+ * spruce. Blocks and the estimate form read the same custom property.
+ */
+:root {
+	--af-focus-color: var(--wp--custom--focus--color);
+}
+
+.af-header__strip,
+.af-footer,
+.af-cta,
+.has-ink-background-color,
+.has-spruce-background-color {
+	--af-focus-color: var(--wp--custom--focus--color-on-dark);
+}
+
 :where(a, button, summary, input, textarea, select):focus-visible {
 	outline:
 		var(--wp--custom--focus--width) solid
-		var(--wp--preset--color--brass);
+		var(--af-focus-color);
 	outline-offset: var(--wp--custom--focus--offset);
+}
+
+/*
+ * Focus and in-page jumps stop below the sticky bar, so tabbing backwards never
+ * hides the focused control under it (WCAG 2.4.11). --af-scroll-gap tells the
+ * estimate form the bar is already accounted for, so its own scroll margins
+ * add only the gap.
+ */
+html {
+	--af-scroll-gap: 16px;
+	scroll-padding-top: calc(var(--wp--custom--header--bar-compact) + var(--wp--preset--spacing--30));
 }
 
 /* The footer stays at the bottom of short pages, such as the estimate form. */
@@ -82,6 +110,34 @@ html.af-scroll-lock {
 /* Headings break into even lines instead of leaving one word on the last. */
 :where(h1, h2, h3) {
 	text-wrap: balance;
+}
+
+/* Paragraphs avoid a single word on their last line. */
+:where(p, li, dd) {
+	text-wrap: pretty;
+}
+
+/* A phone number never breaks across two lines. */
+a[href^="tel:"] {
+	white-space: nowrap;
+}
+
+/*
+ * Copy written twice, long for wide screens and short for phones (as on the
+ * PhoneHome board). Only one is in the page at a time, for screen readers too.
+ */
+@media (max-width: 781px) {
+
+	.af-wide-only {
+		display: none !important;
+	}
+}
+
+@media (min-width: 782px) {
+
+	.af-phone-only {
+		display: none !important;
+	}
 }
 
 /*
@@ -102,11 +158,9 @@ html.af-scroll-lock {
 	margin-block: 0;
 }
 
-/* Anchored sections stop below the sticky bar instead of under it. */
+/* Anchored sections get a little more air than a focused control. */
 :where([id]) {
-	--af-anchor-bar: var(--wp--custom--header--bar-compact);
-	--af-anchor-gap: var(--wp--preset--spacing--50);
-	scroll-margin-top: calc(var(--af-anchor-bar) + var(--af-anchor-gap));
+	scroll-margin-top: var(--wp--preset--spacing--30);
 }
 
 .wp-site-blocks > main {
@@ -294,7 +348,7 @@ a.af-link-strong {
 	flex-direction: column;
 	gap: 2px;
 	padding: var(--wp--preset--spacing--40) 20px;
-	border-radius: 14px;
+	border-radius: var(--wp--custom--radius--card);
 	background: var(--wp--custom--color--white);
 	box-shadow: var(--wp--preset--shadow--float);
 }
@@ -326,20 +380,40 @@ a.af-link-strong {
 		display: contents;
 	}
 
-	.af-hero__text > .wp-block-af-estimates-estimate-request {
-		order: 1;
-	}
-
 	.af-hero__media img {
 		aspect-ratio: 4 / 3;
 	}
 
+	/*
+	 * The card overlaps the bottom of the photo, as on PhoneHome, so it starts
+	 * above the fold. The finished-job note would push it down, so phones skip it.
+	 */
 	.af-hero__note {
+		display: none;
+	}
+
+	.af-hero__text > .wp-block-af-estimates-estimate-request {
 		position: relative;
-		bottom: auto;
-		left: auto;
-		margin-top: calc(-1 * var(--wp--preset--spacing--70));
-		margin-inline: var(--wp--preset--spacing--40);
+		z-index: 1;
+		order: 1;
+		margin-top: calc(-1 * var(--wp--preset--spacing--80));
+		margin-inline: var(--wp--preset--spacing--30);
+	}
+
+	/*
+	 * Home on phones: two service cards and a link, the steps without the
+	 * sample estimate, and one work photo.
+	 */
+	.af-service-cards--home > :nth-child(n + 3) {
+		display: none;
+	}
+
+	.af-home-pricing .af-sample {
+		display: none;
+	}
+
+	.af-home-work .wp-block-alder-finch-project-gallery > :nth-child(n + 2) {
+		display: none;
 	}
 }
 
@@ -403,7 +477,7 @@ a.af-link-strong {
 .af-card__title a:focus-visible::after {
 	outline:
 		var(--wp--custom--focus--width) solid
-		var(--wp--preset--color--brass);
+		var(--af-focus-color);
 	outline-offset: var(--wp--custom--focus--offset);
 }
 
@@ -474,46 +548,41 @@ a.af-link-strong {
 }
 
 .af-sample__lines {
-	margin: 0;
-}
-
-.af-sample__lines table {
-	width: 100%;
-	border-collapse: collapse;
 	font-size: 15px;
 	font-variant-numeric: tabular-nums;
 }
 
-.af-sample__lines td {
+.af-sample__lines dl {
+	margin: 0;
+}
+
+.af-sample__lines dl > div {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--wp--preset--spacing--40);
 	padding: 10px 0;
-	border: 0;
 	border-top: 1px solid var(--wp--preset--color--line);
 }
 
-.af-sample__lines td:last-child {
-	padding-left: var(--wp--preset--spacing--40);
+.af-sample__lines dd {
+	margin: 0;
 	color: var(--wp--preset--color--ink);
 	font-weight: 600;
 	text-align: right;
 	white-space: nowrap;
 }
 
-.af-sample__lines tr:last-child td {
-	color: var(--wp--preset--color--muted);
-	font-weight: 400;
-}
-
-.af-sample__lines figcaption {
-	order: -1;
+.af-sample__caption {
 	margin: 0 0 8px;
 	color: var(--wp--preset--color--muted);
 	font-size: var(--wp--preset--font-size--x-small);
-	text-align: left;
 }
 
-.af-sample__lines.wp-block-table {
-	display: flex;
-	flex-direction: column;
+.af-sample__more {
+	margin: 0;
+	padding-top: 10px;
+	border-top: 1px solid var(--wp--preset--color--line);
+	color: var(--wp--preset--color--muted);
 }
 
 /* Service page hero facts */
@@ -533,6 +602,7 @@ a.af-link-strong {
 
 .af-facts dd {
 	margin: 0;
+	white-space: nowrap;
 	color: var(--wp--preset--color--ink);
 	font-family: var(--wp--preset--font-family--heading);
 	font-size: clamp(20px, 1.8vw, 24px);
@@ -560,8 +630,62 @@ a.af-link-strong {
 	background: var(--wp--preset--color--spruce-50);
 }
 
+@media (max-width: 781px) {
+
+	/*
+	 * Phones: the panel is the one surface and the form sits straight on it, so
+	 * the form keeps the width a nested card would take (as on the Service board).
+	 */
+	.af-panel {
+		padding: var(--wp--preset--spacing--60) var(--wp--preset--spacing--40);
+	}
+
+	.af-panel .af-estimate--compact .af-estimate__card {
+		padding: 0;
+		border: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	/* Service hero buttons share one width, and the facts sit two to a row. */
+	.af-stack > .wp-block-buttons {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.af-stack > .wp-block-buttons > .wp-block-button {
+		width: 100%;
+	}
+
+	.af-stack > .wp-block-buttons .wp-block-button__link {
+		width: 100%;
+	}
+
+	.af-facts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 .af-panel .af-eyebrow {
 	color: var(--wp--preset--color--spruce);
+}
+
+/*
+ * Photo under the estimate form's notes. Phones skip it to keep the form short.
+ */
+.af-estimate-photo img {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+	border-radius: var(--wp--custom--radius--card);
+}
+
+@media (max-width: 781px) {
+
+	.af-estimate-photo {
+		display: none;
+	}
 }
 
 /* Call to action band */
@@ -633,10 +757,18 @@ a.af-link-strong {
 		var(--wp--style--root--padding-left);
 }
 
+/*
+ * Phones: contact details across the top, then the three link lists side by
+ * side, so the footer stays short.
+ */
 .af-footer__columns {
 	display: grid;
-	gap: var(--wp--preset--spacing--70);
-	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: var(--wp--preset--spacing--60) var(--wp--preset--spacing--40);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.af-footer__about {
+	grid-column: 1 / -1;
 }
 
 @media (min-width: 782px) {
@@ -717,6 +849,30 @@ a.af-link-strong {
 	border-top: 0;
 }
 
+/* About › Free site visit: the booking card beside what the visit covers. */
+.af-visit-book {
+	padding: var(--wp--preset--spacing--60);
+	border-radius: var(--wp--custom--radius--card);
+	background: var(--wp--preset--color--surface);
+	box-shadow: var(--wp--preset--shadow--card);
+}
+
+.af-visit-book .wp-block-buttons {
+	gap: var(--wp--preset--spacing--30);
+}
+
+@media (max-width: 781px) {
+
+	.af-visit-book {
+		padding: var(--wp--preset--spacing--50);
+	}
+
+	.af-visit-book .wp-block-button,
+	.af-visit-book .wp-block-button__link {
+		width: 100%;
+	}
+}
+
 /* Lists */
 .af-checks {
 	display: flex;
@@ -773,6 +929,31 @@ a.af-link-strong {
 
 .af-prose {
 	padding-block-end: var(--wp--preset--spacing--90);
+}
+
+/*
+ * Plain pages such as the privacy policy: the title sits on the 760px reading
+ * column with the text, the text keeps clear of the footer, and its headings
+ * use a reading size instead of the section size, with more space above than
+ * below.
+ */
+.af-prose-page .af-page-head > * {
+	max-width: var(--wp--style--global--content-size);
+}
+
+.af-prose-page .wp-block-post-content {
+	padding-block-end: var(--wp--preset--spacing--90);
+}
+
+.af-prose-page .wp-block-post-content :where(h2) {
+	margin-block: var(--wp--preset--spacing--70) var(--wp--preset--spacing--30);
+	font-size: var(--wp--preset--font-size--large);
+	line-height: 1.25;
+}
+
+.af-prose-page .wp-block-post-content :where(h3) {
+	margin-block: var(--wp--preset--spacing--60) var(--wp--preset--spacing--20);
+	font-size: var(--wp--preset--font-size--medium);
 }
 
 .af-not-found {

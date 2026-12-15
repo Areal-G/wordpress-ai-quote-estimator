@@ -39,6 +39,25 @@ final class Page_Title {
 	}
 
 	/**
+	 * Marks plain pages, whose H1 comes from the template, so their title lines up with the reading column.
+	 *
+	 * @param list<string> $classes Body classes.
+	 * @return list<string>
+	 */
+	public static function filter_body_class( array $classes ): array {
+		if ( ! is_page() || is_front_page() ) {
+			return $classes;
+		}
+
+		$post = get_post();
+		if ( null !== $post && ! self::has_h1( Content_Blocks::parse( $post->post_content ) ) ) {
+			$classes[] = 'af-prose-page';
+		}
+
+		return $classes;
+	}
+
+	/**
 	 * Whether any heading block in a tree is an H1.
 	 *
 	 * @param array<int, array<string, mixed>> $blocks Parsed blocks.

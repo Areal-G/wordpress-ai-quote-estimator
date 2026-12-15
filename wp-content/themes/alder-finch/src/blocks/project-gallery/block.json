@@ -4,7 +4,7 @@
 	"name": "alder-finch/project-gallery",
 	"version": "1.0.0",
 	"title": "Project gallery",
-	"category": "media",
+	"category": "alder-finch",
 	"icon": "format-gallery",
 	"description": "Finished projects with a photo, a title and a short line (type, weeks, budget). Photos are sized and load lazily.",
 	"keywords": ["projects", "portfolio", "photos"],

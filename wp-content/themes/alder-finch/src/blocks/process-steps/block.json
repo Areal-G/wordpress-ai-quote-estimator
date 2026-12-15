@@ -4,7 +4,7 @@
 	"name": "alder-finch/process-steps",
 	"version": "1.0.0",
 	"title": "Process steps",
-	"category": "design",
+	"category": "alder-finch",
 	"icon": "editor-ol",
 	"description": "Numbered steps, or a timeline with a label such as \"Week 1\" beside each step.",
 	"keywords": ["steps", "timeline", "how it works"],
