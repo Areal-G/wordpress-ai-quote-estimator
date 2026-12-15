@@ -13,6 +13,7 @@ use AlderFinch\Estimates\Data\Event_Repository;
 use AlderFinch\Estimates\Data\Lead_Repository;
 use AlderFinch\Estimates\Data\Schema;
 use AlderFinch\Estimates\Http\Webhook_Dispatcher;
+use AlderFinch\Estimates\Plugin;
 use AlderFinch\Estimates\Settings;
 use AlderFinch\Estimates\Visitor_Token;
 
@@ -24,16 +25,21 @@ final class RestApiTest extends Test_Case {
 	/**
 	 * Sends a POST to a route.
 	 *
-	 * @param string               $route  Route under the namespace.
-	 * @param array<string, mixed> $body   JSON body.
-	 * @param string|null          $nonce  X-WP-Nonce; a fresh wp_rest nonce when null.
+	 * @param string                $route  Route under the namespace.
+	 * @param array<string, mixed>  $body   JSON body.
+	 * @param string|null           $nonce  X-WP-Nonce; none when null, as a visitor sends.
+	 * @param array<string, string> $headers Other headers, such as Origin.
 	 */
-	private function post_json( string $route, array $body, ?string $nonce = null ): \WP_REST_Response {
+	private function post_json( string $route, array $body, ?string $nonce = null, array $headers = array() ): \WP_REST_Response {
 		$request = new \WP_REST_Request( 'POST', '/af-estimates/v1' . $route );
 		$request->set_header( 'content-type', 'application/json' );
 
-		if ( '' !== $nonce ) {
-			$request->set_header( 'X-WP-Nonce', $nonce ?? wp_create_nonce( 'wp_rest' ) );
+		if ( null !== $nonce ) {
+			$request->set_header( 'X-WP-Nonce', $nonce );
+		}
+
+		foreach ( $headers as $name => $value ) {
+			$request->set_header( $name, $value );
 		}
 
 		$request->set_body( (string) wp_json_encode( $body ) );
@@ -286,6 +292,11 @@ final class RestApiTest extends Test_Case {
 		$this->assertSame( array( 'description' ), array_keys( $data['data']['params'] ) );
 	}
 
+	public function test_a_visitor_needs_no_nonce(): void {
+		$this->assertSame( 0, get_current_user_id() );
+		$this->assertSame( 200, $this->post_json( '/estimates', $this->kitchen_request() )->get_status() );
+	}
+
 	public function test_a_bad_nonce_is_refused(): void {
 		$response = $this->post_json( '/estimates', $this->kitchen_request(), 'not-a-nonce' );
 
@@ -294,8 +305,67 @@ final class RestApiTest extends Test_Case {
 		$this->assertSame( 0, self::lead_count() );
 	}
 
-	public function test_a_missing_nonce_is_refused(): void {
-		$this->assertSame( 403, $this->post_json( '/estimates', $this->kitchen_request(), '' )->get_status() );
+	public function test_a_logged_in_user_sends_a_valid_nonce(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$this->assertSame( 200, $this->post_json( '/estimates', $this->kitchen_request(), wp_create_nonce( 'wp_rest' ) )->get_status() );
+	}
+
+	/**
+	 * Origin and Referer headers, and whether they pass.
+	 *
+	 * @return array<string, array{0: array<string, string>, 1: bool}>
+	 */
+	public function origin_provider(): array {
+		return array(
+			'this site'             => array( array( 'Origin' => 'http://example.org' ), true ),
+			'this site, https'      => array( array( 'Origin' => 'https://EXAMPLE.org' ), true ),
+			'another site'          => array( array( 'Origin' => 'https://attacker.example' ), false ),
+			'a lookalike subdomain' => array( array( 'Origin' => 'https://example.org.attacker.example' ), false ),
+			'opaque origin'         => array( array( 'Origin' => 'null' ), false ),
+			'referer from here'     => array( array( 'Referer' => 'http://example.org/estimate/' ), true ),
+			'referer from away'     => array( array( 'Referer' => 'https://attacker.example/form' ), false ),
+			'origin wins'           => array(
+				array(
+					'Origin'  => 'https://attacker.example',
+					'Referer' => 'http://example.org/estimate/',
+				),
+				false,
+			),
+			'no header'             => array( array(), true ),
+		);
+	}
+
+	/**
+	 * Requests from another site are refused before anything is saved or priced.
+	 *
+	 * @dataProvider origin_provider
+	 *
+	 * @param array<string, string> $headers Headers.
+	 * @param bool                  $allowed Whether the request goes through.
+	 */
+	public function test_requests_from_another_site_are_refused( array $headers, bool $allowed ): void {
+		$response = $this->post_json( '/estimates', $this->kitchen_request(), null, $headers );
+
+		if ( $allowed ) {
+			$this->assertSame( 200, $response->get_status() );
+			return;
+		}
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'af_bad_origin', self::data( $response )['code'] );
+		$this->assertSame( 0, self::lead_count() );
+		$this->assertCount( 0, $this->api_calls );
+	}
+
+	public function test_block_config_has_a_nonce_only_for_logged_in_users(): void {
+		$this->assertArrayNotHasKey( 'nonce', \AlderFinch\Estimates\block_config(), 'A cached page must not carry a nonce.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$config = \AlderFinch\Estimates\block_config();
+
+		$this->assertArrayHasKey( 'nonce', $config );
+		$this->assertNotFalse( wp_verify_nonce( $config['nonce'], 'wp_rest' ) );
 	}
 
 	public function test_the_honeypot_saves_and_sends_nothing(): void {
@@ -519,8 +589,7 @@ final class RestApiTest extends Test_Case {
 		$config = \AlderFinch\Estimates\block_config();
 
 		$this->assertSame( rest_url( 'af-estimates/v1/estimates' ), $config['rest_url'] );
-		$this->assertNotFalse( wp_verify_nonce( $config['nonce'], 'wp_rest' ) );
-		$this->assertSame( '(253) 555-0142', $config['phone'] );
+		$this->assertSame( Plugin::instance()->settings()->phone(), $config['phone'] );
 		$this->assertSame( 5, $config['visitor_limit'] );
 		$this->assertSame( 12, $config['retention_months'] );
 		$this->assertSame( 2000, $config['max_description'] );

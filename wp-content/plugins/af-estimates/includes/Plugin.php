@@ -94,7 +94,7 @@ final class Plugin {
 	 * Registers the REST routes.
 	 */
 	public function register_routes(): void {
-		( new Rest_Controller( $this->submissions() ) )->register_routes();
+		( new Rest_Controller( fn(): Submissions => $this->submissions(), $this->submissions_validator() ) )->register_routes();
 	}
 
 	/**
@@ -203,6 +203,13 @@ final class Plugin {
 			$this->webhooks(),
 			$this->mailer()
 		);
+	}
+
+	/**
+	 * Checks estimate request fields against the current project types.
+	 */
+	public function submissions_validator(): Request_Validator {
+		return new Request_Validator( array_keys( $this->price_book()->project_types() ) );
 	}
 
 	/**

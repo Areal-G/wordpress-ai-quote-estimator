@@ -129,22 +129,27 @@ final class Submissions {
 	/**
 	 * Handles a new estimate request.
 	 *
-	 * @param array<mixed> $params      Request fields.
-	 * @param string       $visitor_key Identifies the caller for the per-visitor limit.
+	 * @param array<mixed>         $params      Request fields.
+	 * @param string               $visitor_key Identifies the caller for the per-visitor limit.
+	 * @param Visitor_Request|null $checked     The fields already checked by the REST route; checked here when null.
 	 */
-	public function process( array $params, string $visitor_key ): Answer {
+	public function process( array $params, string $visitor_key, ?array $checked = null ): Answer {
 		if ( '' !== ( is_string( $params['website'] ?? null ) ? trim( $params['website'] ) : '' ) ) {
 			// Only bots fill the hidden field. They get the same answer as spam, and nothing is saved or sent.
 			return $this->not_a_job_answer();
 		}
 
-		$checked = $this->validator()->validate( $params );
+		if ( null === $checked ) {
+			$result = $this->validator()->validate( $params );
 
-		if ( null === $checked['values'] ) {
-			return self::invalid( $checked['errors'] );
+			if ( null === $result['values'] ) {
+				return self::invalid( $result['errors'] );
+			}
+
+			$checked = $result['values'];
 		}
 
-		$request      = $checked['values'];
+		$request      = $checked;
 		$visitor_hash = Visitor_Token::visitor_hash( $visitor_key );
 		$limited      = $this->visitor_limit( $visitor_hash );
 
