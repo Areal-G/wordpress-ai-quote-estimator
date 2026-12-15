@@ -29,10 +29,10 @@ if ( '' === $alder_finch_webhook_url || '' === $alder_finch_webhook_secret ) {
 
 try {
 	Site::configure_wordpress();
-	Site::build_pages();
+	$alder_finch_owner = Site::name_owner( 'sam' );
+	Site::build_pages( $alder_finch_owner );
 	WP_CLI::log( 'Pages: ' . count( Site::PAGES ) . ' pages, the front page and the privacy policy are in place.' );
 
-	Site::name_owner( 'sam' );
 	Site::configure_estimates( $alder_finch_webhook_url, $alder_finch_webhook_secret );
 	WP_CLI::log( 'Settings: leads go to ' . $alder_finch_webhook_url . '.' );
 

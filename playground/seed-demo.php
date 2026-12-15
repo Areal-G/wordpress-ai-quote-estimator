@@ -23,8 +23,8 @@ require_once dirname( __DIR__ ) . '/seed/class-site.php';
 require_once dirname( __DIR__ ) . '/seed/class-sample-leads.php';
 
 Site::configure_wordpress();
-Site::build_pages();
-Site::name_owner( 'admin' );
+$alder_finch_owner = Site::name_owner( 'admin' );
+Site::build_pages( $alder_finch_owner );
 Site::configure_estimates( WEBHOOK_URL, 'alder-finch-demo-webhook-secret' );
 
 $alder_finch_now    = new DateTimeImmutable( '-40 minutes', wp_timezone() );
