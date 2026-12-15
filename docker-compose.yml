@@ -7,6 +7,9 @@ name: alder-finch
 #   docker compose up -d --wait
 #   docker compose run --rm cli                             # install WordPress, then the pages, settings and leads
 #   docker compose run --rm -T cli wp option get siteurl    # any other WP-CLI command
+#   npm run reset                                           # throw the site away and build it again
+#
+# WP_PORT, STUB_PORT and MAIL_PORT move the ports; COMPOSE_PROJECT_NAME runs a second stack beside this one.
 
 x-webhook-secret: &webhook-secret alder-finch-local-webhook-secret
 
