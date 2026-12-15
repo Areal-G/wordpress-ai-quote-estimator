@@ -21,6 +21,7 @@ use AlderFinch\Estimates\Admin\Settings_Page;
 use AlderFinch\Estimates\Data\Event_Repository;
 use AlderFinch\Estimates\Data\Lead_Repository;
 use AlderFinch\Estimates\Estimate_Presenter;
+use AlderFinch\Estimates\Ai\Models;
 use AlderFinch\Estimates\Ai\Output_Validator;
 use AlderFinch\Estimates\Http\Webhook_Dispatcher;
 use AlderFinch\Estimates\Plugin;
@@ -678,11 +679,42 @@ final class AdminTest extends Test_Case {
 		( new Settings_Page( Plugin::instance() ) )->render();
 		$html = (string) ob_get_clean();
 
-		foreach ( array( 'Estimate settings', 'Saved, ending in 4f2a', 'Replace key', 'AF_ESTIMATES_API_KEY', 'Webhook URL', 'Send a test lead', 'Estimates per visitor', 'Save changes', 'about $0.04' ) as $text ) {
+		foreach ( array( 'Estimate settings', 'Saved, ending in 4f2a', 'Replace key', 'AF_ESTIMATES_API_KEY', 'Webhook URL', 'Send a test lead', 'Estimates per visitor', 'Save changes', 'about $0.04', 'at the list price as of Dec 1, 2026' ) as $text ) {
 			$this->assertStringContainsString( $text, $html );
 		}
 
 		$this->assertStringNotContainsString( self::API_KEY, $html );
 		$this->assertStringNotContainsString( self::SECRET, $html );
+		$this->assertStringNotContainsString( 'security keys aren’t set', $html, 'The test config defines all four salts.' );
+	}
+
+	public function test_the_model_list_and_prices_can_be_changed_by_filter(): void {
+		add_filter(
+			'af_estimates_models',
+			static fn( array $models ): array => array(
+				'claude-opus-5-5'  => array(
+					'input'     => 8.0,
+					'output'    => 40.0,
+					'fallbacks' => true,
+					'as_of'     => '2027-01-15',
+				),
+				'broken'           => array( 'input' => -1 ),
+				'claude-haiku-5-5' => $models['claude-haiku-5-5'],
+			)
+		);
+
+		$this->assertSame( array( 'claude-opus-5-5', 'claude-haiku-5-5' ), Models::ids() );
+		$this->assertFalse( Models::is_known( 'broken' ) );
+		$this->assertEqualsWithDelta( 0.072, Models::typical_cost( 'claude-opus-5-5' ), 0.0001 );
+		$this->assertSame( '2027-01-15', Models::prices_as_of( 'claude-opus-5-5' ) );
+		$this->assertSame( Models::PRICES_AS_OF, Models::prices_as_of( 'claude-haiku-5-5' ) );
+
+		$this->log_in();
+		ob_start();
+		( new Settings_Page( Plugin::instance() ) )->render();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'about $0.07 with this model, at the list price as of Jan 15, 2027', $html );
+		$this->assertStringNotContainsString( 'claude-sonnet-5-5', $html );
 	}
 }
