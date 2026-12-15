@@ -89,7 +89,7 @@ final class AdminTest extends Test_Case {
 	}
 
 	/**
-	 * A user without manage_options is stopped, even with a valid nonce.
+	 * A user without the capability is stopped, even with a valid nonce.
 	 *
 	 * @dataProvider handler_provider
 	 *
@@ -457,6 +457,62 @@ final class AdminTest extends Test_Case {
 		$this->assertMatchesRegularExpression( '/<button type="submit" form="af-row-action" class="button-link" formaction="[^"]*action=' . Lead_Actions::CONTACTED . '&#038;lead=' . $lead['id'] . '&#038;_wpnonce=[0-9a-f]+">Mark contacted<span class="screen-reader-text"> Jordan Reyes ' . $lead['reference'] . '<\/span><\/button>/', $html );
 		$this->assertStringContainsString( 'View<span class="screen-reader-text"> Jordan Reyes ' . $lead['reference'] . '</span>', $html );
 		$this->assertStringNotContainsString( 'action=' . Lead_Actions::CONTACTED . '&#038;lead=' . $lead['id'] . '&#038;_wpnonce=' . wp_create_nonce( Lead_Actions::CONTACTED ), $html, 'The nonce is the lead’s own.' );
+	}
+
+	public function test_the_new_lead_count_is_cached_until_a_lead_changes(): void {
+		$leads = new Lead_Repository();
+		$lead  = $this->make_lead();
+
+		$this->assertSame( 1, $leads->new_count() );
+
+		$queries = 0;
+		$counter = static function ( string $query ) use ( &$queries ): string {
+			$queries += str_contains( $query, 'GROUP BY status' ) ? 1 : 0;
+			return $query;
+		};
+		add_filter( 'query', $counter );
+		$this->assertSame( 1, $leads->new_count() );
+		$this->assertSame( 0, $queries, 'The second read comes from the cache.' );
+		remove_filter( 'query', $counter );
+
+		$leads->update( $lead['id'], array( 'status' => 'contacted' ) );
+		$this->assertSame( 0, $leads->new_count() );
+
+		$this->make_lead();
+		$this->assertSame( 1, $leads->new_count() );
+	}
+
+	public function test_office_staff_can_work_the_leads_but_not_the_settings(): void {
+		add_role(
+			'af_office',
+			'Office',
+			array(
+				'read'            => true,
+				Admin::CAPABILITY => true,
+			)
+		);
+		$this->log_in( 'af_office' );
+		set_current_screen( 'toplevel_page_af-estimates' );
+		$_GET = array( 'page' => 'af-estimates' );
+
+		ob_start();
+		( new Leads_Page( Plugin::instance() ) )->render();
+		$this->assertStringContainsString( '>Leads</h1>', (string) ob_get_clean() );
+
+		try {
+			( new Settings_Page( Plugin::instance() ) )->render();
+			$this->fail( 'Office staff opened the settings.' );
+		} catch ( \WPDieException $die ) {
+			$this->assertStringContainsString( 'not allowed', $die->getMessage() );
+		} finally {
+			remove_role( 'af_office' );
+		}
+	}
+
+	public function test_administrators_have_the_capability(): void {
+		$this->log_in();
+
+		$this->assertTrue( current_user_can( Admin::CAPABILITY ) );
 	}
 
 	public function test_the_leads_page_shows_cards_views_filters_and_export(): void {
