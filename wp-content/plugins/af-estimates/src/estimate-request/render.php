@@ -14,6 +14,9 @@
 
 declare( strict_types=1 );
 
+use AlderFinch\Estimates\Labels;
+use AlderFinch\Estimates\Request_Validator;
+
 defined( 'ABSPATH' ) || exit;
 
 if ( ! function_exists( 'AlderFinch\Estimates\block_config' ) ) {
@@ -79,25 +82,16 @@ $af_show_aside   = (bool) ( $attributes['showAside'] ?? true );
 $af_months       = max( 1, (int) ( $af_config['retention_months'] ?? 12 ) );
 $af_privacy_url  = (string) ( $af_config['privacy_url'] ?? '' );
 
-$af_home_built = array(
-	'before-1960' => __( 'Before 1960', 'af-estimates' ),
-	'1960-1990'   => __( '1960 to 1990', 'af-estimates' ),
-	'after-1990'  => __( 'After 1990', 'af-estimates' ),
-	'unknown'     => __( 'Not sure', 'af-estimates' ),
-);
-
-$af_start = array(
-	'asap'     => __( 'As soon as possible', 'af-estimates' ),
-	'3-months' => __( 'In the next 3 months', 'af-estimates' ),
-	'6-months' => __( 'In 3 to 6 months', 'af-estimates' ),
-	'planning' => __( 'Just planning for now', 'af-estimates' ),
-);
-
-$af_finishes = array(
-	'budget'  => array( __( 'Budget-friendly', 'af-estimates' ), __( 'Stock cabinets, laminate', 'af-estimates' ) ),
-	'mid'     => array( __( 'Mid-range', 'af-estimates' ), __( 'Semi-custom, quartz', 'af-estimates' ) ),
-	'premium' => array( __( 'Premium', 'af-estimates' ), __( 'Custom, stone, built-ins', 'af-estimates' ) ),
-);
+$af_home_built = Labels::home_built();
+$af_start      = Labels::start();
+$af_finishes   = Labels::finish();
+$af_hints      = method_exists( Labels::class, 'finish_hints' ) // @phpstan-ignore function.impossibleType
+	? Labels::finish_hints()
+	: array(
+		'budget'  => __( 'Stock cabinets, laminate', 'af-estimates' ),
+		'mid'     => __( 'Semi-custom, quartz', 'af-estimates' ),
+		'premium' => __( 'Custom, stone, built-ins', 'af-estimates' ),
+	);
 
 $af_client_config = array(
 	'restUrl'        => esc_url_raw( (string) ( $af_config['rest_url'] ?? '' ) ),
@@ -108,6 +102,11 @@ $af_client_config = array(
 	'projectTypes'   => array_map( 'strval', array_keys( $af_types ) ),
 	'minDescription' => $af_min_chars,
 	'maxDescription' => $af_max_chars,
+	'maxName'        => Request_Validator::MAX_NAME,
+	'maxPhone'       => Request_Validator::MAX_PHONE,
+	'homeBuilt'      => array_map( 'strval', array_keys( $af_home_built ) ),
+	'start'          => array_map( 'strval', array_keys( $af_start ) ),
+	'finish'         => array_map( 'strval', array_keys( $af_finishes ) ),
 	'headingLevel'   => $af_level,
 );
 
@@ -193,7 +192,7 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 						<select class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-home_built' ); ?>" name="home_built" required>
 							<option value=""><?php esc_html_e( 'Choose one', 'af-estimates' ); ?></option>
 							<?php foreach ( $af_home_built as $af_value => $af_label ) : ?>
-								<option value="<?php echo esc_attr( $af_value ); ?>"><?php echo esc_html( $af_label ); ?></option>
+								<option value="<?php echo esc_attr( (string) $af_value ); ?>"><?php echo esc_html( $af_label ); ?></option>
 							<?php endforeach; ?>
 						</select>
 						<?php $af_error( 'home_built' ); ?>
@@ -203,7 +202,7 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 						<select class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-start' ); ?>" name="start" required>
 							<option value=""><?php esc_html_e( 'Choose one', 'af-estimates' ); ?></option>
 							<?php foreach ( $af_start as $af_value => $af_label ) : ?>
-								<option value="<?php echo esc_attr( $af_value ); ?>"><?php echo esc_html( $af_label ); ?></option>
+								<option value="<?php echo esc_attr( (string) $af_value ); ?>"><?php echo esc_html( $af_label ); ?></option>
 							<?php endforeach; ?>
 						</select>
 						<?php $af_error( 'start' ); ?>
@@ -220,10 +219,13 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 					<div class="af-estimate__row af-estimate__row--3">
 						<?php foreach ( $af_finishes as $af_value => $af_finish ) : ?>
 							<label class="af-estimate__option-card">
-								<input type="radio" name="finish" value="<?php echo esc_attr( $af_value ); ?>" required>
+								<input type="radio" name="finish" value="<?php echo esc_attr( (string) $af_value ); ?>" required>
 								<span>
-									<strong><?php echo esc_html( $af_finish[0] ); ?></strong>
-									<span class="af-estimate__hint"><?php echo esc_html( $af_finish[1] ); ?></span>
+									<strong><?php echo esc_html( $af_finish ); ?></strong>
+									<?php if ( isset( $af_hints[ $af_value ] ) ) : ?>
+										<?php /* Non-breaking hyphens keep words such as "built-ins" whole in the narrow cards. */ ?>
+										<span class="af-estimate__hint"><?php echo esc_html( str_replace( '-', "\u{2011}", $af_hints[ $af_value ] ) ); ?></span>
+									<?php endif; ?>
 								</span>
 							</label>
 						<?php endforeach; ?>
@@ -234,7 +236,7 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 				<div class="af-estimate__row af-estimate__row--2 af-estimate__contact">
 					<div class="af-estimate__field" data-af-field="name">
 						<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-name' ); ?>"><?php esc_html_e( 'Your name', 'af-estimates' ); ?></label>
-						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-name' ); ?>" name="name" type="text" autocomplete="name" maxlength="120" required>
+						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-name' ); ?>" name="name" type="text" autocomplete="name" maxlength="<?php echo esc_attr( (string) Request_Validator::MAX_NAME ); ?>" required>
 						<?php $af_error( 'name' ); ?>
 					</div>
 					<div class="af-estimate__field" data-af-field="email">
@@ -247,7 +249,7 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 							<?php esc_html_e( 'Phone', 'af-estimates' ); ?>
 							<span class="af-estimate__optional"><?php esc_html_e( '(optional)', 'af-estimates' ); ?></span>
 						</label>
-						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-phone' ); ?>" name="phone" type="tel" autocomplete="tel" maxlength="30">
+						<input class="af-estimate__input" id="<?php echo esc_attr( $af_id . '-phone' ); ?>" name="phone" type="tel" autocomplete="tel" maxlength="<?php echo esc_attr( (string) Request_Validator::MAX_PHONE ); ?>">
 						<?php $af_error( 'phone' ); ?>
 					</div>
 				</div>

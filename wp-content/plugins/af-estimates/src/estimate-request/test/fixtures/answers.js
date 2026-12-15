@@ -80,22 +80,3 @@ export const NOT_FOUND = {
 };
 
 export const EMAIL_SENT = { sent: true, email: 'jordan@example.com' };
-
-export const BLOCK_CONFIG = {
-	rest_url: 'https://site/wp-json/af-estimates/v1/estimates',
-	nonce: 'nonce-for-tests',
-	booking_url: 'https://site/about/#visit',
-	privacy_url: 'https://site/privacy-policy/',
-	phone: '(253) 555-0142',
-	project_types: {
-		kitchen: 'Kitchen',
-		bathroom: 'Bathroom',
-		basement: 'Basement',
-		several: 'Several rooms',
-		other: 'Something else',
-	},
-	visitor_limit: 5,
-	retention_months: 12,
-	max_description: 2000,
-	min_description: 30,
-};

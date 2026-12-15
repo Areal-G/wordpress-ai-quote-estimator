@@ -71,8 +71,13 @@ export function initEstimateForm(
 	const headingLevel = Number(config.headingLevel) || 1;
 	const rules = {
 		projectTypes: config.projectTypes,
+		homeBuilt: config.homeBuilt,
+		start: config.start,
+		finish: config.finish,
 		minDescription: config.minDescription,
 		maxDescription: config.maxDescription,
+		maxName: config.maxName,
+		maxPhone: config.maxPhone,
 		locale,
 	};
 

@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { characterCount, validateRequest } from '../lib/validation';
+import { fullFormConfig } from './helpers';
 
-const RULES = {
-	projectTypes: ['kitchen', 'bathroom', 'basement', 'several', 'other'],
-	minDescription: 30,
-	maxDescription: 2000,
-	locale: 'en-US',
-};
+const RULES = { ...fullFormConfig(), locale: 'en-US' };
 
 const VALID = {
 	project_type: 'kitchen',
