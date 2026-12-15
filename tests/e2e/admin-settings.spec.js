@@ -54,7 +54,9 @@ test('refuses a webhook URL that is not http or https', async ({ page }) => {
 
 	const field = page.getByRole('textbox', { name: 'Webhook URL' });
 	await expect(field).toHaveAttribute('aria-invalid', 'true');
-	await expect(field).toHaveAccessibleDescription(/webhook URL.*https?:\/\//i);
+	await expect(field).toHaveAccessibleDescription(
+		/webhook URL.*https?:\/\//i
+	);
 	// The summary at the top links to the field.
 	await page
 		.getByRole('alert')

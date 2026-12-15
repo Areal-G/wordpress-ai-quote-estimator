@@ -31,12 +31,18 @@ describe('signatures', () => {
 		const expected = createHmac('sha256', secret)
 			.update(`${timestamp}.${body}`)
 			.digest('hex');
-		assert.equal(signatureFor(body, secret, timestamp), `sha256=${expected}`);
+		assert.equal(
+			signatureFor(body, secret, timestamp),
+			`sha256=${expected}`
+		);
 	});
 
 	it('accepts the right signature, in either letter case', () => {
 		const signature = signatureFor(body, secret, timestamp);
-		assert.equal(signatureProblem(signature, timestamp, body, secret, now), '');
+		assert.equal(
+			signatureProblem(signature, timestamp, body, secret, now),
+			''
+		);
 		assert.equal(
 			signatureProblem(
 				signature.toUpperCase().replace('SHA256', 'sha256'),
@@ -55,7 +61,10 @@ describe('signatures', () => {
 			signatureProblem(signature, stamp, text, secret, now);
 
 		assert.match(check(undefined), /X-Signature/);
-		assert.match(check(signatureFor(body, 'other', timestamp)), /X-Signature/);
+		assert.match(
+			check(signatureFor(body, 'other', timestamp)),
+			/X-Signature/
+		);
 		assert.match(check(good, timestamp, `${body} `), /X-Signature/);
 		assert.match(check(good.slice(7)), /X-Signature/);
 		assert.match(check(good, String(now + 1)), /X-Signature/);

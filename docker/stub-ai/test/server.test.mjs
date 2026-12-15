@@ -107,10 +107,15 @@ const lead = {
 	estimate: { low: 30300, high: 42700, currency: 'USD', pricing: 'ai' },
 };
 
-const now = () => String(Math.floor(Date.now() / 1000));
+const unixNow = () => String(Math.floor(Date.now() / 1000));
 
-/** Headers of a signed send, the plugin's default. */
-const signed = (raw, timestamp = now()) => ({
+/**
+ * Headers of a signed send, the plugin's default.
+ *
+ * @param {string} raw       The exact body sent.
+ * @param {string} timestamp Unix seconds the signature covers.
+ */
+const signed = (raw, timestamp = unixNow()) => ({
 	'x-webhook-timestamp': timestamp,
 	'x-signature': signatureFor(raw, secret, timestamp),
 });
@@ -318,7 +323,7 @@ describe('POST /webhook/lead', () => {
 	it('answers 401 for a signature without the timestamp in it', async () => {
 		const raw = JSON.stringify(lead);
 		const response = await postLead(lead, {
-			'x-webhook-timestamp': now(),
+			'x-webhook-timestamp': unixNow(),
 			'x-signature': signatureFor(raw, secret, ''),
 		});
 		assert.equal(response.status, 401);

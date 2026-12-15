@@ -24,7 +24,11 @@
 			"label": "Basement",
 			"tiers": [
 				{ "label": "Finish", "low": 35000, "high": 55000 },
-				{ "label": "Finish with bathroom", "low": 55000, "high": 75000 },
+				{
+					"label": "Finish with bathroom",
+					"low": 55000,
+					"high": 75000
+				},
 				{ "label": "Suite", "low": 75000, "high": 95000 }
 			]
 		},
