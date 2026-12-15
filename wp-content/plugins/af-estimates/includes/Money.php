@@ -12,7 +12,8 @@ namespace AlderFinch\Estimates;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Formats whole US dollars the same way everywhere: admin screens, emails and exports.
+ * Formats whole US dollars the same way everywhere: admin screens, emails, exports and, through the theme, the
+ * public pages.
  */
 final class Money {
 
@@ -51,7 +52,7 @@ final class Money {
 	}
 
 	/**
-	 * A rounded amount for summary cards, for example "$24k".
+	 * A rounded amount, for example "$1.8k" or "$24k": one decimal under $10k, whole thousands from there.
 	 *
 	 * @param int $amount Whole dollars.
 	 */
@@ -60,7 +61,20 @@ final class Money {
 			return self::format( $amount );
 		}
 
-		return '$' . number_format_i18n( (int) round( $amount / 1000 ) ) . 'k';
+		$thousands = $amount < 10000 ? round( $amount / 1000, 1 ) : round( $amount / 1000 );
+		$decimals  = floor( $thousands ) === $thousands ? 0 : 1;
+
+		return '$' . number_format_i18n( $thousands, $decimals ) . 'k';
+	}
+
+	/**
+	 * A rounded range, for example "$18k–$30k".
+	 *
+	 * @param int $low  Low end in whole dollars.
+	 * @param int $high High end in whole dollars.
+	 */
+	public static function short_range( int $low, int $high ): string {
+		return self::short( $low ) . '–' . self::short( $high );
 	}
 
 	/**
