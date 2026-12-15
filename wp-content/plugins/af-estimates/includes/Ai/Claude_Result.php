@@ -12,9 +12,9 @@ namespace AlderFinch\Estimates\Ai;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Either the model's decoded answer or the reason there is none, plus what the call cost and how long it took.
+ * Either the model's decoded answer or the reason there is none, plus what the call cost and how long it took. This
+ * is the transport's view only; the estimator checks the answer and returns an Estimate_Outcome.
  *
- * @phpstan-import-type Output from Output_Validator
  * @phpstan-type Meta array{
  *     model: string,
  *     duration_ms: int,
@@ -48,13 +48,6 @@ final class Claude_Result {
 	 * @var Meta
 	 */
 	private array $meta;
-
-	/**
-	 * The answer after Output_Validator checked it; null until then.
-	 *
-	 * @var Output|null
-	 */
-	private ?array $checked = null;
 
 	/**
 	 * Use success() or failure().
@@ -139,26 +132,5 @@ final class Claude_Result {
 	 */
 	public function meta(): array {
 		return $this->meta;
-	}
-
-	/**
-	 * The same call details with the checked answer, after the plugin checks and trims the model's output.
-	 *
-	 * @param Output $output Checked answer.
-	 */
-	public function with_output( array $output ): self {
-		$result          = self::success( $output, $this->meta );
-		$result->checked = $output;
-
-		return $result;
-	}
-
-	/**
-	 * The checked answer, or null when the call failed or the answer was not checked.
-	 *
-	 * @return Output|null
-	 */
-	public function checked(): ?array {
-		return $this->checked;
 	}
 }
