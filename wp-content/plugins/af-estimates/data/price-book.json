@@ -44,7 +44,7 @@
 	"items": [
 		{
 			"key": "demolition.kitchen",
-			"label": "Demolition and haul-away, kitchen",
+			"label": "Demolition and hauling, kitchen",
 			"unit": "each",
 			"low": 1800,
 			"high": 2600,
@@ -53,7 +53,7 @@
 		},
 		{
 			"key": "demolition.bath",
-			"label": "Demolition and haul-away, bathroom",
+			"label": "Demolition and hauling, bathroom",
 			"unit": "each",
 			"low": 1200,
 			"high": 1900,
@@ -62,7 +62,7 @@
 		},
 		{
 			"key": "demolition.room",
-			"label": "Demolition and haul-away, other room",
+			"label": "Demolition and hauling, other room",
 			"unit": "each",
 			"low": 900,
 			"high": 1500,
@@ -80,7 +80,7 @@
 		},
 		{
 			"key": "cab.semi",
-			"label": "Semi-custom cabinets, installed",
+			"label": "Semi\u2011custom cabinets, installed",
 			"unit": "lin_ft",
 			"low": 600,
 			"high": 800,
@@ -170,7 +170,7 @@
 		},
 		{
 			"key": "shower.walkin",
-			"label": "Walk-in shower, waterproofed, glass panel",
+			"label": "Walk\u2011in shower, waterproofed, glass panel",
 			"unit": "each",
 			"low": 7800,
 			"high": 12500,
@@ -233,7 +233,7 @@
 		},
 		{
 			"key": "plumb.rough",
-			"label": "New plumbing rough-in",
+			"label": "New plumbing rough\u2011in",
 			"unit": "each",
 			"low": 2200,
 			"high": 3600,
@@ -305,7 +305,7 @@
 		},
 		{
 			"key": "wall.remove",
-			"label": "Remove a load-bearing wall with beam",
+			"label": "Remove a load\u2011bearing wall with beam",
 			"unit": "each",
 			"low": 9500,
 			"high": 16000,
