@@ -6,7 +6,8 @@ import {
 	checkLead,
 	secretMatches,
 	signatureFor,
-	signatureMatches,
+	signatureProblem,
+	TIMESTAMP_TOLERANCE,
 } from '../lib/webhook.mjs';
 
 const secret = 'alder-finch-local-webhook-secret';
@@ -22,42 +23,73 @@ const lead = {
 };
 
 describe('signatures', () => {
-	it('signs the raw body with HMAC-SHA256 of the shared secret', () => {
-		const body = JSON.stringify(lead);
+	const body = JSON.stringify(lead);
+	const now = 1_800_000_000;
+	const timestamp = String(now);
+
+	it('signs "<timestamp>.<body>" with HMAC-SHA256 of the shared secret', () => {
 		const expected = createHmac('sha256', secret)
-			.update(body)
+			.update(`${timestamp}.${body}`)
 			.digest('hex');
-		assert.equal(signatureFor(body, secret), `sha256=${expected}`);
+		assert.equal(signatureFor(body, secret, timestamp), `sha256=${expected}`);
 	});
 
 	it('accepts the right signature, in either letter case', () => {
-		const body = JSON.stringify(lead);
-		const signature = signatureFor(body, secret);
-		assert.equal(signatureMatches(signature, body, secret), true);
+		const signature = signatureFor(body, secret, timestamp);
+		assert.equal(signatureProblem(signature, timestamp, body, secret, now), '');
 		assert.equal(
-			signatureMatches(
+			signatureProblem(
 				signature.toUpperCase().replace('SHA256', 'sha256'),
+				timestamp,
 				body,
-				secret
+				secret,
+				now
 			),
-			true
+			''
 		);
 	});
 
-	it('rejects a missing signature, another key or a changed body', () => {
-		const body = JSON.stringify(lead);
-		assert.equal(signatureMatches(undefined, body, secret), false);
-		assert.equal(
-			signatureMatches(signatureFor(body, 'other'), body, secret),
-			false
+	it('rejects a missing signature, another key, a changed body or timestamp', () => {
+		const good = signatureFor(body, secret, timestamp);
+		const check = (signature, stamp = timestamp, text = body) =>
+			signatureProblem(signature, stamp, text, secret, now);
+
+		assert.match(check(undefined), /X-Signature/);
+		assert.match(check(signatureFor(body, 'other', timestamp)), /X-Signature/);
+		assert.match(check(good, timestamp, `${body} `), /X-Signature/);
+		assert.match(check(good.slice(7)), /X-Signature/);
+		assert.match(check(good, String(now + 1)), /X-Signature/);
+	});
+
+	it('rejects a missing or stale timestamp', () => {
+		const signature = signatureFor(body, secret, timestamp);
+		assert.match(
+			signatureProblem(signature, undefined, body, secret, now),
+			/missing/
+		);
+		assert.match(
+			signatureProblem(signature, 'soon', body, secret, now),
+			/missing/
+		);
+		assert.match(
+			signatureProblem(
+				signature,
+				timestamp,
+				body,
+				secret,
+				now + TIMESTAMP_TOLERANCE + 1
+			),
+			/five minutes/
 		);
 		assert.equal(
-			signatureMatches(signatureFor(body, secret), `${body} `, secret),
-			false
-		);
-		assert.equal(
-			signatureMatches(signatureFor(body, secret).slice(7), body, secret),
-			false
+			signatureProblem(
+				signature,
+				timestamp,
+				body,
+				secret,
+				now - TIMESTAMP_TOLERANCE
+			),
+			''
 		);
 	});
 

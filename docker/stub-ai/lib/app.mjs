@@ -20,7 +20,7 @@ import {
 	extractRequest,
 	pickFixture,
 } from './messages.mjs';
-import { checkLead, secretMatches, signatureMatches } from './webhook.mjs';
+import { checkLead, secretMatches, signatureProblem } from './webhook.mjs';
 
 export const MESSAGES_MODES = ['ok', 'down', 'slow', 'refuse'];
 export const WEBHOOK_MODES = ['ok', 'fail'];
@@ -32,7 +32,7 @@ const MAX_CALLS = 500;
 /**
  * @typedef {Object} StubOptions
  * @property {string} fixturesDir   Folder with the recorded Messages API answers.
- * @property {string} webhookSecret Expected `X-Webhook-Secret`, also the HMAC key for `X-Signature`.
+ * @property {string} webhookSecret Expected `X-Webhook-Secret` in header mode; the HMAC key for `X-Signature` in signed mode.
  * @property {number} delayMs       Wait before a Messages API answer, so the visitor sees the working state.
  * @property {number} slowMs        Wait in "slow" mode: longer than the plugin's timeout.
  */
@@ -240,25 +240,24 @@ export function createStubServer(options) {
 		if (mode.webhook === 'fail') {
 			return reply(502, { message: 'Bad gateway' });
 		}
-		if (
-			!secretMatches(
-				request.headers['x-webhook-secret'],
-				options.webhookSecret
-			)
-		) {
+		const secretHeader = request.headers['x-webhook-secret'];
+		if (secretHeader !== undefined) {
+			// Header mode, as n8n's Header Auth checks it.
+			if (!secretMatches(secretHeader, options.webhookSecret)) {
+				return reply(403, { message: 'Authorization data is wrong!' });
+			}
+		} else if (request.headers['x-signature'] === undefined) {
 			return reply(403, { message: 'Authorization data is wrong!' });
-		}
-		if (
-			!signatureMatches(
+		} else {
+			const problem = signatureProblem(
 				request.headers['x-signature'],
+				request.headers['x-webhook-timestamp'],
 				raw,
 				options.webhookSecret
-			)
-		) {
-			return reply(401, {
-				accepted: false,
-				errors: ['X-Signature is not the HMAC-SHA256 of the body'],
-			});
+			);
+			if (problem) {
+				return reply(401, { accepted: false, errors: [problem] });
+			}
 		}
 		const body = parseJson(raw);
 		if (body === undefined) {

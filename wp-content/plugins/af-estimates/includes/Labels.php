@@ -40,8 +40,8 @@ final class Labels {
 		return array(
 			'asap'     => __( 'As soon as possible', 'af-estimates' ),
 			'3-months' => __( 'In the next 3 months', 'af-estimates' ),
-			'6-months' => __( 'In the next 6 months', 'af-estimates' ),
-			'planning' => __( 'Just planning', 'af-estimates' ),
+			'6-months' => __( 'In 3 to 6 months', 'af-estimates' ),
+			'planning' => __( 'Just planning for now', 'af-estimates' ),
 		);
 	}
 
@@ -52,9 +52,22 @@ final class Labels {
 	 */
 	public static function finish(): array {
 		return array(
-			'budget'  => __( 'Budget', 'af-estimates' ),
+			'budget'  => __( 'Budget-friendly', 'af-estimates' ),
 			'mid'     => __( 'Mid-range', 'af-estimates' ),
 			'premium' => __( 'Premium', 'af-estimates' ),
+		);
+	}
+
+	/**
+	 * What each finish level usually means, shown under its name on the form.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function finish_hints(): array {
+		return array(
+			'budget'  => __( 'Stock cabinets, laminate', 'af-estimates' ),
+			'mid'     => __( 'Semi-custom, quartz', 'af-estimates' ),
+			'premium' => __( 'Custom, stone, built-ins', 'af-estimates' ),
 		);
 	}
 

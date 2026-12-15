@@ -175,7 +175,7 @@ final class Site {
 	 * Stores where leads go: the webhook and its secret, the booking page and the owner's email.
 	 *
 	 * @param string $webhook_url    The lead intake.
-	 * @param string $webhook_secret The shared secret sent with every lead.
+	 * @param string $webhook_secret The shared secret that signs every lead (stored encrypted by the plugin).
 	 * @throws RuntimeException When the estimate plugin is not active.
 	 */
 	public static function configure_estimates( string $webhook_url, string $webhook_secret ): void {
@@ -192,6 +192,7 @@ final class Site {
 				array(
 					'webhook_url'    => $webhook_url,
 					'webhook_secret' => $webhook_secret,
+					'webhook_auth'   => Settings::WEBHOOK_AUTH_SIGNED,
 					'booking_url'    => home_url( '/about/#visit' ),
 					'notify_email'   => self::OWNER_EMAIL,
 				)

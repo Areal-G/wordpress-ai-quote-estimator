@@ -40,11 +40,18 @@ final class SettingsTest extends Test_Case {
 		return $errors;
 	}
 
+	/**
+	 * Forgets the recorded settings messages.
+	 */
+	private static function clear_errors(): void {
+		global $wp_settings_errors;
+		$wp_settings_errors = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Clears messages between tests.
+	}
+
 	public function set_up(): void {
 		parent::set_up();
 
-		global $wp_settings_errors;
-		$wp_settings_errors = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Clears messages between tests.
+		self::clear_errors();
 	}
 
 	public function test_secret_box_round_trip(): void {
@@ -88,7 +95,7 @@ final class SettingsTest extends Test_Case {
 	}
 
 	public function test_a_key_entered_in_the_form_is_saved_encrypted(): void {
-		$this->settings()->sanitize( array( 'api_key' => '  sk-ant-new-key-111111111111111111119999  ' ) );
+		update_option( Settings::OPTION, $this->settings()->sanitize( array( 'api_key' => '  sk-ant-new-key-111111111111111111119999  ' ) ) );
 
 		$this->assertSame( 'sk-ant-new-key-111111111111111111119999', $this->settings()->api_key() );
 		$this->assertArrayNotHasKey( 'api_key', $this->settings()->sanitize( array() ) );
@@ -120,6 +127,8 @@ final class SettingsTest extends Test_Case {
 	}
 
 	public function test_valid_values_are_saved(): void {
+		add_filter( 'af_estimates_allow_local_webhooks', '__return_true' );
+
 		$values = $this->settings()->sanitize(
 			array(
 				'model'            => 'claude-sonnet-5-5',
@@ -127,6 +136,7 @@ final class SettingsTest extends Test_Case {
 				'service_area'     => '984*, 983, 98501',
 				'webhook_url'      => 'http://n8n:5678/webhook/lead',
 				'webhook_secret'   => 'a-new-secret-1234',
+				'webhook_auth'     => 'header',
 				'notify_email'     => 'sam@alderfinch.example',
 				'phone'            => '(253) 555-0142',
 				'visitor_limit'    => '3',
@@ -142,6 +152,7 @@ final class SettingsTest extends Test_Case {
 		$this->assertSame( array( '984', '983', '98501' ), $values['service_area'] );
 		$this->assertSame( 'http://n8n:5678/webhook/lead', $values['webhook_url'] );
 		$this->assertSame( 'a-new-secret-1234', $values['webhook_secret'] );
+		$this->assertSame( 'header', $values['webhook_auth'] );
 		$this->assertSame( 3, $values['visitor_limit'] );
 		$this->assertSame( 120, $values['site_limit'] );
 		$this->assertSame( 24, $values['retention_months'] );
@@ -161,7 +172,11 @@ final class SettingsTest extends Test_Case {
 			'ftp webhook'          => array( 'webhook_url', 'ftp://example.com/hook' ),
 			'public http webhook'  => array( 'webhook_url', 'http://example.com/hook' ),
 			'webhook with a login' => array( 'webhook_url', 'https://user:pass@example.com/hook' ),
+			'private host'         => array( 'webhook_url', 'http://192.168.1.20/hook' ),
+			'docker name'          => array( 'webhook_url', 'http://n8n:5678/webhook/lead' ),
+			'metadata address'     => array( 'webhook_url', 'http://169.254.169.254/latest/meta-data' ),
 			'short secret'         => array( 'webhook_secret', 'short' ),
+			'unknown auth mode'    => array( 'webhook_auth', 'basic' ),
 			'secret with spaces'   => array( 'webhook_secret', 'has some spaces' ),
 			'bad email'            => array( 'notify_email', 'sam at example' ),
 			'visitor limit zero'   => array( 'visitor_limit', '0' ),
@@ -185,19 +200,76 @@ final class SettingsTest extends Test_Case {
 		$before = $this->settings()->all();
 		$after  = $this->settings()->sanitize( array( $field => $value ) );
 
-		$this->assertSame( $before[ $field ], $after[ $field ] );
+		// A secret is never in the saved values; a rejected one is not added for store_secrets() to save.
+		$this->assertSame( $before[ $field ] ?? null, $after[ $field ] ?? null );
 		$this->assertArrayHasKey( 'af_estimates_' . $field, self::errors() );
 	}
 
 	public function test_the_webhook_message_names_the_schemes(): void {
 		$this->settings()->sanitize( array( 'webhook_url' => 'ftp://example.com/hook' ) );
 
-		$this->assertMatchesRegularExpression( '/webhook URL.*https?:\/\//i', self::errors()['af_estimates_webhook_url'] );
+		$this->assertStringContainsString( 'https://', self::errors()['af_estimates_webhook_url'] );
+
+		add_filter( 'af_estimates_allow_local_webhooks', '__return_true' );
+		self::clear_errors();
+		$this->settings()->sanitize( array( 'webhook_url' => 'ftp://example.com/hook' ) );
+		$this->assertStringContainsString( 'http://n8n:5678', self::errors()['af_estimates_webhook_url'], 'With local webhooks on, the message names the local form.' );
 	}
 
 	public function test_an_empty_secret_keeps_the_saved_one_and_the_box_clears_it(): void {
-		$this->assertSame( self::SECRET, $this->settings()->sanitize( array( 'webhook_secret' => '' ) )['webhook_secret'] );
+		$this->assertArrayNotHasKey( 'webhook_secret', $this->settings()->sanitize( array( 'webhook_secret' => '' ) ) );
 		$this->assertSame( '', $this->settings()->sanitize( array( 'clear_webhook_secret' => '1' ) )['webhook_secret'] );
+
+		update_option( Settings::OPTION, $this->settings()->sanitize( array( 'webhook_secret' => '' ) ) );
+		$this->assertSame( self::SECRET, $this->settings()->webhook_secret() );
+
+		update_option( Settings::OPTION, $this->settings()->sanitize( array( 'clear_webhook_secret' => '1' ) ) );
+		$this->assertSame( '', $this->settings()->webhook_secret() );
+		$this->assertFalse( get_option( Settings::WEBHOOK_SECRET_OPTION ) );
+	}
+
+	public function test_the_webhook_secret_and_api_key_are_stored_encrypted(): void {
+		update_option(
+			Settings::OPTION,
+			$this->settings()->sanitize(
+				array(
+					'webhook_secret' => 'a-new-secret-1234',
+					'api_key'        => 'sk-ant-typed-in-the-form-00000000000000beef',
+				)
+			)
+		);
+
+		$stored = get_option( Settings::OPTION );
+		$this->assertIsArray( $stored );
+		$this->assertArrayNotHasKey( 'webhook_secret', $stored );
+		$this->assertArrayNotHasKey( 'api_key', $stored );
+		$this->assertStringNotContainsString( 'a-new-secret-1234', (string) get_option( Settings::WEBHOOK_SECRET_OPTION ) );
+		$this->assertSame( 'a-new-secret-1234', $this->settings()->webhook_secret() );
+		$this->assertSame( 'sk-ant-typed-in-the-form-00000000000000beef', $this->settings()->api_key() );
+	}
+
+	public function test_sanitizing_writes_nothing(): void {
+		$this->settings()->sanitize( array( 'api_key' => 'sk-ant-typed-in-the-form-00000000000000beef' ) );
+
+		$this->assertSame( self::API_KEY, $this->settings()->api_key(), 'The key is stored when the settings are saved, not while they are checked.' );
+	}
+
+	public function test_a_plain_secret_from_an_older_version_is_encrypted_on_upgrade(): void {
+		remove_all_filters( 'pre_update_option_' . Settings::OPTION );
+		update_option( Settings::OPTION, array_merge( Settings::defaults(), array( 'webhook_secret' => 'old-plain-secret' ) ) );
+		$legacy = get_option( Settings::OPTION );
+		$this->assertIsArray( $legacy );
+		unset( $legacy['webhook_auth'] );
+		update_option( Settings::OPTION, $legacy );
+		delete_option( Settings::WEBHOOK_SECRET_OPTION );
+
+		\AlderFinch\Estimates\Installer::encrypt_webhook_secret();
+
+		$stored = get_option( Settings::OPTION );
+		$this->assertIsArray( $stored );
+		$this->assertArrayNotHasKey( 'webhook_secret', $stored );
+		$this->assertSame( 'old-plain-secret', $this->settings()->webhook_secret() );
+		$this->assertSame( Settings::WEBHOOK_AUTH_HEADER, $this->settings()->webhook_auth(), 'Older versions sent the header, so the receiver keeps working.' );
 	}
 
 	public function test_saving_through_the_settings_api_uses_the_sanitizer(): void {
@@ -225,38 +297,48 @@ final class SettingsTest extends Test_Case {
 	}
 
 	/**
-	 * Webhook addresses.
+	 * Webhook addresses, without and with local webhooks allowed.
 	 *
-	 * @return array<string, array{0: string, 1: bool}>
+	 * @return array<string, array{0: string, 1: bool, 2: bool}>
 	 */
 	public function url_provider(): array {
 		return array(
-			'https'           => array( 'https://hooks.example.com/lead', true ),
-			'docker name'     => array( 'http://n8n:5678/webhook/lead', true ),
-			'stand-in'        => array( 'http://stub-ai:8641/webhook/lead', true ),
-			'localhost'       => array( 'http://localhost:5678/webhook', true ),
-			'private ip'      => array( 'http://192.168.1.20/hook', true ),
-			'loopback'        => array( 'http://127.0.0.1:8641/hook', true ),
-			'dot test'        => array( 'http://crm.test/hook', true ),
-			'docker internal' => array( 'http://host.docker.internal:8641/', true ),
-			'public http'     => array( 'http://example.com/hook', false ),
-			'public ip http'  => array( 'http://8.8.8.8/hook', false ),
-			'ftp'             => array( 'ftp://example.com/', false ),
-			'no scheme'       => array( 'example.com/hook', false ),
-			'user info'       => array( 'https://a:b@example.com/', false ),
-			'javascript'      => array( 'javascript:alert(1)', false ),
+			'https'             => array( 'https://hooks.example.com/lead', true, true ),
+			'docker name'       => array( 'http://n8n:5678/webhook/lead', false, true ),
+			'stand-in'          => array( 'http://stub-ai:8641/webhook/lead', false, true ),
+			'localhost'         => array( 'http://localhost:5678/webhook', false, true ),
+			'private ip'        => array( 'http://192.168.1.20/hook', false, true ),
+			'private ip https'  => array( 'https://10.0.0.5/hook', false, true ),
+			'loopback'          => array( 'http://127.0.0.1:8641/hook', false, true ),
+			'dot test'          => array( 'http://crm.test/hook', false, true ),
+			'docker internal'   => array( 'http://host.docker.internal:8641/', false, true ),
+			'metadata ip'       => array( 'http://169.254.169.254/latest/meta-data/', false, false ),
+			'metadata ip https' => array( 'https://169.254.169.254/', false, false ),
+			'metadata name'     => array( 'http://metadata.google.internal/', false, false ),
+			'metadata ipv6'     => array( 'http://[fd00:ec2::254]/', false, false ),
+			'public http'       => array( 'http://example.com/hook', false, false ),
+			'public ip http'    => array( 'http://8.8.8.8/hook', false, false ),
+			'ftp'               => array( 'ftp://example.com/', false, false ),
+			'no scheme'         => array( 'example.com/hook', false, false ),
+			'user info'         => array( 'https://a:b@example.com/', false, false ),
+			'javascript'        => array( 'javascript:alert(1)', false, false ),
 		);
 	}
 
 	/**
-	 * Only https, or http to a local or Docker host.
+	 * Only https to a public host; private hosts and plain http to them only when local webhooks are allowed; cloud
+	 * metadata addresses never.
 	 *
 	 * @dataProvider url_provider
 	 *
-	 * @param string $url     Address.
-	 * @param bool   $allowed Whether it is allowed.
+	 * @param string $url       Address.
+	 * @param bool   $allowed   Whether it is allowed by default.
+	 * @param bool   $allowed_local Whether it is allowed with local webhooks on.
 	 */
-	public function test_webhook_addresses( string $url, bool $allowed ): void {
+	public function test_webhook_addresses( string $url, bool $allowed, bool $allowed_local ): void {
 		$this->assertSame( $allowed, Webhook_Url::is_allowed( $url ) );
+
+		add_filter( 'af_estimates_allow_local_webhooks', '__return_true' );
+		$this->assertSame( $allowed_local, Webhook_Url::is_allowed( $url ) );
 	}
 }

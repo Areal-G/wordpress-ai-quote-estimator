@@ -110,7 +110,7 @@ final class Visitor_Address {
 		/**
 		 * Filters the proxy addresses whose X-Forwarded-For header names the visitor.
 		 *
-		 * @param list<string> $ranges CIDR ranges, such as "173.245.48.0/20".
+		 * @param array<mixed> $ranges CIDR ranges, such as "173.245.48.0/20".
 		 */
 		$ranges = apply_filters( 'af_estimates_trusted_proxies', is_array( $configured ) ? $configured : array() );
 

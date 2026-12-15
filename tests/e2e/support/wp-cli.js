@@ -89,6 +89,19 @@ export async function getSetting(key) {
 }
 
 /**
+ * The webhook secret, decrypted. It is stored encrypted in its own option, so
+ * it cannot be read from the settings.
+ *
+ * @return {Promise<string>} The shared secret.
+ */
+export async function getWebhookSecret() {
+	return wp(
+		'eval',
+		'echo \\AlderFinch\\Estimates\\Plugin::instance()->settings()->webhook_secret();'
+	);
+}
+
+/**
  * Every test comes from the same address, so the per-visitor and per-site
  * hourly counters (the rate-limit table) are emptied before tests that ask
  * for estimates.

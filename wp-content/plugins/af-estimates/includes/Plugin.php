@@ -69,6 +69,7 @@ final class Plugin {
 		add_filter( 'wp_privacy_personal_data_exporters', array( $this, 'register_privacy_exporter' ) );
 		add_filter( 'wp_privacy_personal_data_erasers', array( $this, 'register_privacy_eraser' ) );
 		add_action( 'admin_init', array( $this, 'add_privacy_policy_content' ) );
+		add_filter( 'pre_update_option_' . Settings::OPTION, array( $this->settings(), 'store_secrets' ) );
 
 		if ( is_admin() ) {
 			( new Admin( $this ) )->register();

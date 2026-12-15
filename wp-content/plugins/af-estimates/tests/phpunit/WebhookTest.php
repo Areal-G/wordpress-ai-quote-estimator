@@ -99,21 +99,102 @@ final class WebhookTest extends Test_Case {
 		$this->assertSame( 'by_hand', $payload['estimate']['pricing'] );
 	}
 
-	public function test_the_body_is_signed_and_the_secret_is_sent(): void {
-		$lead = $this->make_lead( array( 'webhook_status' => 'pending' ) );
+	public function test_the_timestamp_and_body_are_signed_and_the_secret_never_sent(): void {
+		$lead   = $this->make_lead( array( 'webhook_status' => 'pending' ) );
+		$before = time();
 
 		$this->webhooks()->attempt( $lead['id'], 1 );
 
 		$this->assertCount( 1, $this->webhook_calls );
-		$call    = $this->webhook_calls[0];
-		$headers = $call['args']['headers'];
+		$call      = $this->webhook_calls[0];
+		$headers   = $call['args']['headers'];
+		$timestamp = (int) $headers['X-Webhook-Timestamp'];
 
 		$this->assertSame( self::WEBHOOK_URL, $call['url'] );
 		$this->assertSame( 'application/json', $headers['Content-Type'] );
-		$this->assertSame( self::SECRET, $headers['X-Webhook-Secret'] );
-		$this->assertSame( 'sha256=' . hash_hmac( 'sha256', $call['args']['body'], self::SECRET ), $headers['X-Signature'] );
+		$this->assertEqualsWithDelta( $before, $timestamp, 2 );
+		$this->assertSame( 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $call['args']['body'], self::SECRET ), $headers['X-Signature'] );
+		$this->assertArrayNotHasKey( 'X-Webhook-Secret', $headers );
+		$this->assertStringNotContainsString( self::SECRET, (string) wp_json_encode( $call['args'] ) );
 		$this->assertSame( $this->webhooks()->payload( $lead ), json_decode( $call['args']['body'], true ) );
 		$this->assertStringContainsString( '"source":"alder-finch-estimate"', $call['args']['body'], 'Slashes and Unicode are not escaped.' );
+		$this->assertTrue( $call['args']['reject_unsafe_urls'], 'Sent with wp_safe_remote_post().' );
+	}
+
+	public function test_header_mode_sends_the_secret_for_n8n_header_auth(): void {
+		update_option( Settings::OPTION, array_merge( (array) get_option( Settings::OPTION ), array( 'webhook_auth' => Settings::WEBHOOK_AUTH_HEADER ) ) );
+		$lead = $this->make_lead( array( 'webhook_status' => 'pending' ) );
+
+		$this->webhooks()->attempt( $lead['id'], 1 );
+
+		$headers = $this->webhook_calls[0]['args']['headers'];
+		$this->assertSame( self::SECRET, $headers['X-Webhook-Secret'] );
+		$this->assertArrayNotHasKey( 'X-Signature', $headers );
+		$this->assertArrayNotHasKey( 'X-Webhook-Timestamp', $headers );
+		$this->assertSame( 'header', ( new Event_Repository() )->for_lead( $lead['id'], 'webhook_attempt' )[0]['data']['auth'] );
+	}
+
+	public function test_header_mode_reaches_a_local_receiver_over_http_only_when_allowed(): void {
+		update_option(
+			Settings::OPTION,
+			array_merge(
+				(array) get_option( Settings::OPTION ),
+				array(
+					'webhook_url'  => 'http://n8n:5678/webhook/lead',
+					'webhook_auth' => Settings::WEBHOOK_AUTH_HEADER,
+				)
+			)
+		);
+		$lead = $this->make_lead( array( 'webhook_status' => 'pending' ) );
+
+		$refused = $this->webhooks()->attempt( $lead['id'], 1 );
+		$this->assertNotNull( $refused );
+		$this->assertFalse( $refused['ok'] );
+		$this->assertCount( 0, $this->webhook_calls, 'Plain http to a private host is refused outside local development.' );
+
+		add_filter( 'af_estimates_allow_local_webhooks', '__return_true' );
+		$this->webhooks()->resend_now( $lead['id'] );
+
+		$this->assertCount( 1, $this->webhook_calls );
+		$this->assertSame( self::SECRET, $this->webhook_calls[0]['args']['headers']['X-Webhook-Secret'] );
+		$this->assertFalse( $this->webhook_calls[0]['args']['reject_unsafe_urls'], 'Local development uses wp_remote_post().' );
+	}
+
+	/**
+	 * Addresses a public-looking host may resolve to that must not be reached.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public function blocked_target_provider(): array {
+		return array(
+			'cloud metadata'                => array( '169.254.169.254', false ),
+			'cloud metadata, local allowed' => array( '169.254.169.254', true ),
+			'private network'               => array( '10.0.0.5', false ),
+			'loopback'                      => array( '127.0.0.1', false ),
+		);
+	}
+
+	/**
+	 * A host that resolves to a private or metadata address is not sent to.
+	 *
+	 * @dataProvider blocked_target_provider
+	 *
+	 * @param string $ip            Where the host resolves.
+	 * @param bool   $local_allowed Whether local webhooks are allowed.
+	 */
+	public function test_a_host_resolving_to_a_blocked_address_is_not_sent_to( string $ip, bool $local_allowed ): void {
+		remove_all_filters( 'af_estimates_webhook_host_ips' );
+		add_filter( 'af_estimates_webhook_host_ips', static fn(): array => array( $ip ) );
+		add_filter( 'af_estimates_allow_local_webhooks', static fn(): bool => $local_allowed );
+		$lead = $this->make_lead( array( 'webhook_status' => 'pending' ) );
+
+		$result = $this->webhooks()->attempt( $lead['id'], 1 );
+
+		$this->assertNotNull( $result );
+		$this->assertFalse( $result['ok'] );
+		$this->assertStringContainsString( 'private or reserved', $result['error'] );
+		$this->assertCount( 0, $this->webhook_calls );
+		$this->assertSame( 'retrying', $this->lead( $lead['id'] )['webhook_status'] );
 	}
 
 	public function test_without_a_secret_no_signature_headers_are_sent(): void {
@@ -124,6 +205,7 @@ final class WebhookTest extends Test_Case {
 
 		$this->assertArrayNotHasKey( 'X-Webhook-Secret', $this->webhook_calls[0]['args']['headers'] );
 		$this->assertArrayNotHasKey( 'X-Signature', $this->webhook_calls[0]['args']['headers'] );
+		$this->assertArrayNotHasKey( 'X-Webhook-Timestamp', $this->webhook_calls[0]['args']['headers'] );
 	}
 
 	public function test_any_2xx_is_delivered_and_logged(): void {
@@ -141,7 +223,10 @@ final class WebhookTest extends Test_Case {
 		$this->assertCount( 1, $events );
 		$this->assertSame( 204, $events[0]['data']['status'] );
 		$this->assertSame( self::WEBHOOK_URL, $events[0]['data']['url'] );
-		$this->assertSame( $this->webhook_calls[0]['args']['body'], $events[0]['data']['body'] );
+		$this->assertSame( hash( 'sha256', $this->webhook_calls[0]['args']['body'] ), $events[0]['data']['body_sha256'] );
+		$this->assertSame( 'signed', $events[0]['data']['auth'] );
+		$this->assertArrayNotHasKey( 'body', $events[0]['data'], 'The history keeps a hash, not a second copy of the visitor\'s details.' );
+		$this->assertStringNotContainsString( 'jordan@example.com', (string) wp_json_encode( $events[0]['data'] ) );
 	}
 
 	public function test_failed_sends_retry_after_1_5_15_30_and_70_minutes_then_give_up(): void {

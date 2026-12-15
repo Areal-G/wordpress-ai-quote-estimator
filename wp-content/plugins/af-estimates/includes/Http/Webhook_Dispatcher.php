@@ -17,8 +17,16 @@ use AlderFinch\Estimates\Settings;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Posts each saved lead (except not_a_job) as JSON in the n8n AI lead qualifier's intake format, signed with
- * the shared secret. The first send is a WP-Cron event scheduled right after the lead is saved, so the visitor
+ * Posts each saved lead (except not_a_job) as JSON in the n8n AI lead qualifier's intake format. With a shared
+ * secret saved, each send proves where it comes from in one of two ways (Settings::webhook_auth()):
+ *
+ * - Signed (the default): X-Webhook-Timestamp and X-Signature: sha256=HMAC-SHA256(secret, "<timestamp>.<body>").
+ *   The secret never travels, and the receiver can refuse old timestamps, so a captured request cannot be replayed.
+ * - Shared secret header: X-Webhook-Secret carries the secret itself, for receivers that can only compare a header
+ *   (n8n's Header Auth). Webhook_Url only allows plain http to a local host, and only when local webhooks are
+ *   allowed, so outside local development the header always travels over https.
+ *
+ * The first send is a WP-Cron event scheduled right after the lead is saved, so the visitor
  * never waits on the webhook; a failed send is retried after 1, 5, 15, 30 and 70 minutes, and every attempt is
  * logged on the lead.
  *
@@ -159,10 +167,10 @@ final class Webhook_Dispatcher {
 			return null;
 		}
 
-		$body      = $this->body( $this->payload( $lead ) );
-		$signature = $this->signature( $body );
-		$result    = $this->post( $url, $body, $signature );
-		$next_at   = 0;
+		$body    = $this->body( $this->payload( $lead ) );
+		$headers = $this->headers( $body, time() );
+		$result  = $this->post( $url, $body, $headers );
+		$next_at = 0;
 
 		if ( $result['ok'] ) {
 			$status = 'delivered';
@@ -184,8 +192,10 @@ final class Webhook_Dispatcher {
 				'reason'        => $result['reason'],
 				'duration_ms'   => $result['duration_ms'],
 				'error'         => $result['error'],
-				'body'          => $body,
-				'signature'     => $signature,
+				'body_sha256'   => hash( 'sha256', $body ),
+				'auth'          => $this->auth_label( $headers ),
+				'timestamp'     => $headers['X-Webhook-Timestamp'] ?? '',
+				'signature'     => $headers['X-Signature'] ?? '',
 				'next_retry_at' => $next_at > 0 ? gmdate( 'Y-m-d H:i:s', $next_at ) : '',
 			)
 		);
@@ -226,7 +236,7 @@ final class Webhook_Dispatcher {
 			)
 		);
 
-		return $this->post( $url, $body, $this->signature( $body ) );
+		return $this->post( $url, $body, $this->headers( $body, time() ) );
 	}
 
 	/**
@@ -267,44 +277,80 @@ final class Webhook_Dispatcher {
 	}
 
 	/**
-	 * The X-Signature value: "sha256=" and the HMAC-SHA256 of the body with the shared secret. Empty without a
-	 * secret.
+	 * The X-Signature value: "sha256=" and the HMAC-SHA256 of "<timestamp>.<body>" with the shared secret. Empty
+	 * without a secret.
 	 *
-	 * @param string $body Body bytes.
+	 * @param string $body      Body bytes.
+	 * @param int    $timestamp Unix time sent in X-Webhook-Timestamp.
 	 */
-	public function signature( string $body ): string {
+	public function signature( string $body, int $timestamp ): string {
 		$secret = $this->settings->webhook_secret();
 
-		return '' === $secret ? '' : 'sha256=' . hash_hmac( 'sha256', $body, $secret );
+		return '' === $secret ? '' : 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $body, $secret );
 	}
 
 	/**
-	 * Posts the body and reports how it went. Any 2xx answer counts as delivered.
+	 * The request headers for one send, in the saved authentication mode.
 	 *
-	 * @param string $url       Webhook URL.
 	 * @param string $body      Body bytes.
-	 * @param string $signature X-Signature value, or empty.
-	 * @return Result
+	 * @param int    $timestamp Unix time of the send.
+	 * @return array<string, string>
 	 */
-	private function post( string $url, string $body, string $signature ): array {
+	public function headers( string $body, int $timestamp ): array {
 		$headers = array( 'Content-Type' => 'application/json' );
 		$secret  = $this->settings->webhook_secret();
 
-		if ( '' !== $secret ) {
-			$headers['X-Webhook-Secret'] = $secret;
-			$headers['X-Signature']      = $signature;
+		if ( '' === $secret ) {
+			return $headers;
 		}
 
-		$started  = microtime( true );
-		$response = wp_remote_post(
-			$url,
-			array(
-				'timeout'     => self::TIMEOUT,
-				'redirection' => 0,
-				'headers'     => $headers,
-				'body'        => $body,
-			)
+		if ( Settings::WEBHOOK_AUTH_HEADER === $this->settings->webhook_auth() ) {
+			$headers['X-Webhook-Secret'] = $secret;
+			return $headers;
+		}
+
+		$headers['X-Webhook-Timestamp'] = (string) $timestamp;
+		$headers['X-Signature']         = $this->signature( $body, $timestamp );
+
+		return $headers;
+	}
+
+	/**
+	 * How a send proved itself, for the lead's history: signed, header or none. The secret itself is never logged.
+	 *
+	 * @param array<string, string> $headers Headers sent.
+	 */
+	private function auth_label( array $headers ): string {
+		if ( isset( $headers['X-Signature'] ) ) {
+			return 'signed';
+		}
+
+		return isset( $headers['X-Webhook-Secret'] ) ? 'header' : 'none';
+	}
+
+	/**
+	 * Posts the body and reports how it went. Any 2xx answer counts as delivered. The address is checked again
+	 * first, after DNS, and a private host is only reached when local webhooks are allowed.
+	 *
+	 * @param string                $url     Webhook URL.
+	 * @param string                $body    Body bytes.
+	 * @param array<string, string> $headers Request headers.
+	 * @return Result
+	 */
+	private function post( string $url, string $body, array $headers ): array {
+		if ( ! Webhook_Url::resolves_safely( $url ) ) {
+			return self::refused( __( 'The webhook address is not allowed: it points to a private or reserved network address.', 'af-estimates' ) );
+		}
+
+		$args = array(
+			'timeout'     => self::TIMEOUT,
+			'redirection' => 0,
+			'headers'     => $headers,
+			'body'        => $body,
 		);
+
+		$started  = microtime( true );
+		$response = Webhook_Url::local_allowed() ? wp_remote_post( $url, $args ) : wp_safe_remote_post( $url, $args );
 		$duration = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 		if ( is_wp_error( $response ) ) {
@@ -326,6 +372,22 @@ final class Webhook_Dispatcher {
 			'reason'      => '' !== $reason ? $reason : get_status_header_desc( $status ),
 			'duration_ms' => $duration,
 			'error'       => '',
+		);
+	}
+
+	/**
+	 * A failed result for a send that was never made.
+	 *
+	 * @param string $error Why.
+	 * @return Result
+	 */
+	private static function refused( string $error ): array {
+		return array(
+			'ok'          => false,
+			'status'      => 0,
+			'reason'      => '',
+			'duration_ms' => 0,
+			'error'       => $error,
 		);
 	}
 

@@ -461,26 +461,31 @@ final class Lead_Page {
 	}
 
 	/**
-	 * The payload as last sent (or as it would be sent), pretty-printed, with its signature.
+	 * The payload this lead sends, rebuilt from the lead (the history keeps only a hash of each body, not a second
+	 * copy of the visitor's details), and how the last send proved itself.
 	 *
 	 * @param Lead       $lead   Lead.
 	 * @param Event|null $latest The last attempt.
 	 */
 	private function render_payload( array $lead, ?array $latest ): void {
 		$webhooks  = $this->plugin->webhooks();
-		$body      = is_string( $latest['data']['body'] ?? null ) ? $latest['data']['body'] : $webhooks->body( $webhooks->payload( $lead ) );
-		$signature = is_string( $latest['data']['signature'] ?? null ) ? $latest['data']['signature'] : $webhooks->signature( $body );
-		$decoded   = json_decode( $body, true );
-		$pretty    = is_array( $decoded ) ? (string) wp_json_encode( $decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) : $body;
+		$body      = $webhooks->body( $webhooks->payload( $lead ) );
+		$pretty    = (string) wp_json_encode( json_decode( $body, true ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		$auth      = is_string( $latest['data']['auth'] ?? null ) ? $latest['data']['auth'] : '';
+		$auth_text = array(
+			'signed' => __( 'Last send: signed with X-Webhook-Timestamp and X-Signature (HMAC-SHA256 of the timestamp, a dot and the body).', 'af-estimates' ),
+			'header' => __( 'Last send: the shared secret in X-Webhook-Secret.', 'af-estimates' ),
+			'none'   => __( 'Last send: no shared secret was set, so nothing proved where it came from.', 'af-estimates' ),
+		);
 		?>
 		<details class="af-payload">
-			<summary><?php esc_html_e( 'Payload (signed, n8n lead qualifier format)', 'af-estimates' ); ?></summary>
-			<?php if ( '' !== $signature ) : ?>
-				<p class="af-subline"><code class="af-break">X-Signature: <?php echo esc_html( $signature ); ?></code></p>
+			<summary><?php esc_html_e( 'Payload (n8n lead qualifier format)', 'af-estimates' ); ?></summary>
+			<?php if ( isset( $auth_text[ $auth ] ) ) : ?>
+				<p class="af-subline"><?php echo esc_html( $auth_text[ $auth ] ); ?></p>
 			<?php endif; ?>
 			<?php // Focusable, so keyboard users can scroll a payload longer than the box. ?>
 			<pre class="af-code" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'Payload JSON', 'af-estimates' ); ?>"><?php echo esc_html( $pretty ); ?></pre>
-			<p class="af-subline"><?php esc_html_e( 'Sent as one line of JSON. The signature covers those exact bytes.', 'af-estimates' ); ?></p>
+			<p class="af-subline"><?php esc_html_e( 'Sent as one line of JSON, built from the lead as it is now.', 'af-estimates' ); ?></p>
 		</details>
 		<?php
 	}

@@ -9,12 +9,15 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Estimates\Tests;
 
+use AlderFinch\Estimates\Labels;
 use AlderFinch\Estimates\Money;
 use AlderFinch\Estimates\Plugin;
 use AlderFinch\Estimates\Pricing\Price_Book;
+use AlderFinch\Estimates\Settings;
 
 /**
- * The theme shows the price book's tiers and formats money with the plugin's formatter, so both have a fixed shape.
+ * The theme shows the price book's tiers and formats money with the plugin's formatter, and the plugin reads the
+ * business details the theme provides, so each side relies on a fixed shape.
  */
 final class ThemeContractTest extends Test_Case {
 
@@ -114,5 +117,51 @@ final class ThemeContractTest extends Test_Case {
 		$this->assertSame( '$30,300', Money::format( 30300 ) );
 		$this->assertSame( '$30,300–$42,700', Money::range( 30300, 42700 ) );
 		$this->assertSame( '$1,800–2,600', Money::unit_range( 1800, 2600 ) );
+	}
+	/**
+	 * The theme's business details.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function business_details(): array {
+		return array(
+			'name'       => 'Alder & Finch Renovation',
+			'short_name' => 'Alder & Finch',
+			'phone'      => '(253) 555-0142',
+			'email'      => 'hello@alderfinch.example',
+		);
+	}
+
+	public function test_empty_business_settings_come_from_the_theme(): void {
+		add_filter( Settings::BUSINESS_FILTER, array( self::class, 'business_details' ) );
+		$settings = Plugin::instance()->settings();
+
+		$this->assertSame( '', Settings::defaults()['phone'], 'The plugin carries no company data of its own.' );
+		$this->assertSame( '(253) 555-0142', $settings->phone() );
+		$this->assertSame( 'Alder & Finch Renovation', $settings->business_name() );
+		$this->assertSame( 'hello@alderfinch.example', $settings->business_email() );
+		$this->assertSame( '(253) 555-0142', \AlderFinch\Estimates\block_config()['phone'] );
+	}
+
+	public function test_a_saved_phone_wins_over_the_theme(): void {
+		add_filter( Settings::BUSINESS_FILTER, array( self::class, 'business_details' ) );
+		update_option( Settings::OPTION, array_merge( (array) get_option( Settings::OPTION ), array( 'phone' => '(206) 555-0100' ) ) );
+
+		$this->assertSame( '(206) 555-0100', Plugin::instance()->settings()->phone() );
+	}
+
+	public function test_without_the_theme_the_site_title_names_the_business(): void {
+		update_option( 'blogname', 'Cedar Row Builders' );
+		$settings = Plugin::instance()->settings();
+
+		$this->assertSame( '', $settings->phone() );
+		$this->assertSame( 'Cedar Row Builders', $settings->business_name() );
+		$this->assertSame( '', $settings->business_email() );
+	}
+
+	public function test_finish_hints_cover_every_finish_level(): void {
+		$this->assertSame( array_keys( Labels::finish() ), array_keys( Labels::finish_hints() ) );
+		$this->assertSame( 'In 3 to 6 months', Labels::start()['6-months'] );
+		$this->assertSame( 'Budget-friendly', Labels::finish()['budget'] );
 	}
 }
