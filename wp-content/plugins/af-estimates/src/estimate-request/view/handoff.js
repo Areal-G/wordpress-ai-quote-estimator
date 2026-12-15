@@ -32,7 +32,10 @@ export function initHandoff(
 
 	form.addEventListener('submit', (event) => {
 		event.preventDefault();
-		const type = form.querySelector('[name="project_type"]:checked');
+		// A card for one project type sends it as a hidden field.
+		const type = form.querySelector(
+			'[name="project_type"]:is(:checked, [type="hidden"])'
+		);
 		const text = description.value.trim();
 		saveDraft({
 			...(type ? { project_type: type.value } : {}),

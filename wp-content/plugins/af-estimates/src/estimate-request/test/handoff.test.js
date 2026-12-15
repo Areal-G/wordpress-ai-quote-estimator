@@ -59,4 +59,25 @@ describe('the hero card', () => {
 		mountCompactForm({ navigate: vi.fn() });
 		expect(screen.getByRole('radio', { name: 'Kitchen' })).toBeChecked();
 	});
+
+	it("sends the page's own type from a card that asks no type question", async () => {
+		const navigate = vi.fn();
+		const user = userEvent.setup();
+		mountCompactForm({ navigate }, { oneType: true });
+
+		expect(screen.queryByRole('radio')).toBeNull();
+		await user.type(
+			screen.getByLabelText('Describe the job in your own words'),
+			'New cabinets and counters'
+		);
+		await user.click(
+			screen.getByRole('button', { name: 'Get my price range' })
+		);
+
+		expect(readDraft()).toEqual({
+			project_type: 'kitchen',
+			description: 'New cabinets and counters',
+		});
+		expect(navigate).toHaveBeenCalledTimes(1);
+	});
 });
