@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "alder-finch/faq",
+  "version": "1.0.0",
+  "title": "Questions and answers",
+  "category": "alder-finch",
+  "icon": "editor-help",
+  "description": "Questions that open to show their answer. Also published as FAQ structured data for search engines.",
+  "keywords": [
+    "faq",
+    "questions",
+    "answers"
+  ],
+  "textdomain": "alder-finch",
+  "attributes": {
+    "openFirst": {
+      "type": "boolean",
+      "default": true
+    },
+    "items": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "supports": {
+    "html": false,
+    "spacing": {
+      "margin": true
+    }
+  },
+  "editorScript": "file:./index.js",
+  "style": "file:./style-index.css",
+  "render": "file:./render.php"
+}

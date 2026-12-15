@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "alder-finch/breadcrumbs",
+  "version": "1.0.0",
+  "title": "Breadcrumbs",
+  "category": "theme",
+  "icon": "arrow-right-alt2",
+  "description": "The path from the home page to the current page. The same trail is published as BreadcrumbList structured data.",
+  "keywords": [
+    "breadcrumb",
+    "trail",
+    "navigation"
+  ],
+  "textdomain": "alder-finch",
+  "supports": {
+    "html": false,
+    "multiple": false,
+    "align": [
+      "wide"
+    ],
+    "spacing": {
+      "margin": true,
+      "padding": true
+    }
+  },
+  "editorScript": "file:./index.js",
+  "style": "file:./style-index.css",
+  "render": "file:./render.php"
+}

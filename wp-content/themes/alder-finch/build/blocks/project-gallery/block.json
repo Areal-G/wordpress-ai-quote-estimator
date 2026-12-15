@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "alder-finch/project-gallery",
+  "version": "1.0.0",
+  "title": "Project gallery",
+  "category": "alder-finch",
+  "icon": "format-gallery",
+  "description": "Finished projects with a photo, a title and a short line (type, weeks, budget). Photos are sized and load lazily.",
+  "keywords": [
+    "projects",
+    "portfolio",
+    "photos"
+  ],
+  "textdomain": "alder-finch",
+  "attributes": {
+    "layout": {
+      "type": "string",
+      "enum": [
+        "grid",
+        "mosaic"
+      ],
+      "default": "grid"
+    },
+    "priority": {
+      "type": "boolean",
+      "default": false
+    },
+    "items": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "alt": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "meta": {
+            "type": "string"
+          },
+          "wide": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "supports": {
+    "html": false,
+    "align": [
+      "wide"
+    ],
+    "spacing": {
+      "margin": true
+    }
+  },
+  "editorScript": "file:./index.js",
+  "style": "file:./style-index.css",
+  "render": "file:./render.php"
+}
