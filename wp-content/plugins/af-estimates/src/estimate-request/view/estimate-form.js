@@ -45,6 +45,15 @@ const STEP_FOR_VIEW = {
 };
 
 /**
+ * @param {HTMLElement} node Element.
+ * @return {boolean} Whether all of it is inside the window.
+ */
+function isOnScreen(node) {
+	const box = node.getBoundingClientRect();
+	return box.top >= 0 && box.bottom <= window.innerHeight;
+}
+
+/**
  * Reads the block's settings from its `data-af-config` attribute.
  *
  * @param {HTMLElement} root Block wrapper.
@@ -84,13 +93,19 @@ export function initEstimateForm(
 	const form = root.querySelector('[data-af-form]');
 	const title = root.querySelector('[data-af-title]');
 	const lead = root.querySelector('[data-af-lead]');
-	const body = root.querySelector('[data-af-body]');
 	const notice = root.querySelector('[data-af-notice]');
 	const summary = root.querySelector('[data-af-summary]');
 	const working = root.querySelector('[data-af-working]');
 	const result = root.querySelector('[data-af-result]');
 	const live = root.querySelector('[data-af-live]');
-	const original = { title: title.textContent, lead: lead.textContent };
+	const submitButton = form.querySelector('[type="submit"]');
+	const estimateStep = root.querySelector('[data-af-step="estimate"]');
+	const original = {
+		title: title.textContent,
+		lead: lead.textContent,
+		estimateStep: estimateStep.textContent,
+	};
+	let submitHold = 0;
 
 	let progress = null;
 	let checkedOnce = false;
@@ -113,7 +128,10 @@ export function initEstimateForm(
 			lead.textContent = original.lead;
 			lead.hidden = false;
 		}
-		body.setAttribute('aria-busy', String('working' === view));
+		estimateStep.textContent = original.estimateStep;
+		// Only the result is busy while it is worked out; the progress card and
+		// the live region stay readable.
+		result.setAttribute('aria-busy', String('working' === view));
 		for (const step of root.querySelectorAll('[data-af-step]')) {
 			if (step.dataset.afStep === STEP_FOR_VIEW[view]) {
 				step.setAttribute('aria-current', 'step');
@@ -141,7 +159,13 @@ export function initEstimateForm(
 			summary.hidden = true;
 		}
 		const first = FIELDS.find((field) => errors[field]);
-		if (first) {
+		if (first && summaryTitle) {
+			// Show the summary's heading first, then move focus to the field
+			// without scrolling the summary away if the field is on screen.
+			summary.scrollIntoView({ block: 'start' });
+			const control = controlFor(form, first);
+			control.focus({ preventScroll: isOnScreen(control) });
+		} else if (first) {
 			controlFor(form, first).focus();
 		} else {
 			focusElement(summary);
@@ -164,12 +188,13 @@ export function initEstimateForm(
 	const money = (estimate) =>
 		createMoney({ locale, currency: estimate.currency || 'USD' });
 
-	const showEstimate = (estimate, { focus }) => {
+	const showEstimate = (estimate, { focus, previous = null }) => {
 		saveLastEstimate(estimate);
 		const view = renderEstimate(estimate, {
 			money: money(estimate),
 			locale,
 			headingLevel,
+			previous,
 			bookingUrl: config.bookingUrl,
 			onUpdate: (answers) => updateAnswers(estimate, answers),
 			onEmail: () => emailCopy(estimate),
@@ -202,9 +227,12 @@ export function initEstimateForm(
 			answer,
 			headingLevel: headingLevel + 1,
 			homeUrl: config.homeUrl,
+			phone: config.phone,
 		});
 		result.replaceChildren(card.node);
 		setView('result');
+		// There is no estimate yet: step 2 is the saved request.
+		estimateStep.textContent = __('2 Request received', 'af-estimates');
 		const firstName = readValues(form).name.trim().split(/\s+/)[0];
 		title.textContent = firstName
 			? /* translators: %s: the visitor's first name. */
@@ -241,6 +269,7 @@ export function initEstimateForm(
 				})
 			);
 		} else if (429 === status) {
+			holdSubmit(Number(data?.data?.retry_after ?? 0));
 			const last = readLastEstimate();
 			showNotice(
 				rateLimitCard({
@@ -255,6 +284,19 @@ export function initEstimateForm(
 		} else {
 			showFailure(true);
 		}
+	};
+
+	// After a 429 the button rests until the time the card gives, so a second
+	// click can't hit the same limit.
+	const holdSubmit = (seconds) => {
+		if (seconds <= 0) {
+			return;
+		}
+		window.clearTimeout(submitHold);
+		submitButton.disabled = true;
+		submitHold = window.setTimeout(() => {
+			submitButton.disabled = false;
+		}, seconds * 1000);
 	};
 
 	const send = async () => {
@@ -315,7 +357,7 @@ export function initEstimateForm(
 
 		const { status, data } = response;
 		if (200 === status && 'estimate' === data?.status) {
-			showEstimate(data, { focus: 'range' });
+			showEstimate(data, { focus: 'range', previous: estimate });
 			return undefined;
 		}
 		if (200 === status) {
@@ -368,6 +410,7 @@ export function initEstimateForm(
 		const { status, data } = response;
 		if (200 === status && data?.sent) {
 			return {
+				sent: true,
 				message: sprintf(
 					/* translators: %s: the visitor's email address. */
 					__('We sent another copy to %s.', 'af-estimates'),

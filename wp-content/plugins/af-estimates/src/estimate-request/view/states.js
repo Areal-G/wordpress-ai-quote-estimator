@@ -3,7 +3,7 @@
  * while the estimate is drafted, and the messages for errors and limits.
  */
 
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { el, fill } from '../lib/dom';
 import { formatClockTime, formatReplyBy } from '../lib/format';
@@ -285,9 +285,10 @@ export function notAJobCard({ answer, headingLevel }) {
  * @param {Object} options.answer       The `price_by_hand` answer.
  * @param {number} options.headingLevel Heading level.
  * @param {string} options.homeUrl      The site's home page.
+ * @param {string} options.phone        Company phone number.
  * @return {{node: HTMLElement, title: HTMLElement}} The card and its heading.
  */
-export function byHandCard({ answer, headingLevel, homeUrl }) {
+export function byHandCard({ answer, headingLevel, homeUrl, phone }) {
 	const reference = el('strong', { text: answer.reference });
 	const replyBy = el('strong', { text: formatReplyBy(answer.reply_by) });
 
@@ -347,6 +348,7 @@ export function byHandCard({ answer, headingLevel, homeUrl }) {
 		el(
 			'div',
 			{ className: 'af-estimate__actions' },
+			callButton(phone),
 			el('a', {
 				className: 'af-estimate__button af-estimate__button--secondary',
 				href: homeUrl,
@@ -379,25 +381,4 @@ export function limitReachedMessage(error) {
 				"That's the limit for now. Please try again later.",
 				'af-estimates'
 			);
-}
-
-/**
- * How many questions have an answer, for the status next to "Update my range".
- *
- * @param {number} answered Questions answered.
- * @param {number} total    Questions asked.
- * @return {string} Message.
- */
-export function answeredMessage(answered, total) {
-	return sprintf(
-		/* translators: 1: questions answered, 2: questions asked. */
-		_n(
-			'%1$s of %2$s answered',
-			'%1$s of %2$s answered',
-			total,
-			'af-estimates'
-		),
-		answered,
-		total
-	);
 }
