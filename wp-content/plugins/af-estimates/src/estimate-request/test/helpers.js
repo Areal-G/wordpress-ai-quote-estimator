@@ -10,6 +10,7 @@ import { initEstimateForm } from '../view/estimate-form';
 import { initHandoff } from '../view/handoff';
 import FULL_FORM from './fixtures/full-form.html?raw';
 import COMPACT_FORM from './fixtures/compact-form.html?raw';
+import ONE_TYPE_CARD from './fixtures/compact-one-type.html?raw';
 
 export const REST_URL = 'https://site/wp-json/af-estimates/v1/estimates';
 
@@ -46,6 +47,17 @@ export function stubFetch(...answers) {
 }
 
 /**
+ * The config render.php prints for the full form: the server's own choices
+ * and limits, so tests check the rules the server really applies.
+ *
+ * @return {Object} The parsed `data-af-config`.
+ */
+export function fullFormConfig() {
+	const page = new window.DOMParser().parseFromString(FULL_FORM, 'text/html');
+	return JSON.parse(page.querySelector('[data-af-config]').dataset.afConfig);
+}
+
+/**
  * Puts the full form on the page and enhances it.
  *
  * @param {Object} [options] Passed to initEstimateForm().
@@ -62,11 +74,13 @@ export function mountFullForm(options) {
 /**
  * Puts the hero card on the page and enhances it.
  *
- * @param {Object} [options] Passed to initHandoff().
+ * @param {Object}  [options]      Passed to initHandoff().
+ * @param {Object}  [card]
+ * @param {boolean} [card.oneType] The service-page card, for a single project type.
  * @return {HTMLFormElement} The card's form.
  */
-export function mountCompactForm(options) {
-	document.body.innerHTML = COMPACT_FORM;
+export function mountCompactForm(options, { oneType = false } = {}) {
+	document.body.innerHTML = oneType ? ONE_TYPE_CARD : COMPACT_FORM;
 	const form = document.querySelector('[data-af-handoff]');
 	initHandoff(form, options);
 	return form;
