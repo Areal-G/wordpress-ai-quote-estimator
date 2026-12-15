@@ -35,7 +35,7 @@ final class Models {
 	 * Dollars per million input and output tokens. Haiku has no server-side fallback model, so the request
 	 * leaves the fallback out for it.
 	 */
-	private const CATALOGUE = array(
+	private const CATALOG = array(
 		'claude-opus-5-5'   => array(
 			'input'     => 4.0,
 			'output'    => 20.0,
@@ -59,7 +59,7 @@ final class Models {
 	 * @return list<string>
 	 */
 	public static function ids(): array {
-		return array_keys( self::catalogue() );
+		return array_keys( self::catalog() );
 	}
 
 	/**
@@ -68,7 +68,7 @@ final class Models {
 	 * @param string $model Model id.
 	 */
 	public static function is_known( string $model ): bool {
-		return isset( self::catalogue()[ $model ] );
+		return isset( self::catalog()[ $model ] );
 	}
 
 	/**
@@ -92,7 +92,7 @@ final class Models {
 	 * @param string $model Model id.
 	 */
 	public static function supports_fallbacks( string $model ): bool {
-		return self::catalogue()[ $model ]['fallbacks'] ?? false;
+		return self::catalog()[ $model ]['fallbacks'] ?? false;
 	}
 
 	/**
@@ -103,7 +103,7 @@ final class Models {
 	 * @param int    $output_tokens Output tokens.
 	 */
 	public static function cost( string $model, int $input_tokens, int $output_tokens ): ?float {
-		$prices = self::catalogue()[ $model ] ?? null;
+		$prices = self::catalog()[ $model ] ?? null;
 
 		if ( null === $prices ) {
 			return null;
@@ -127,7 +127,7 @@ final class Models {
 	 * @param string $model Model id.
 	 */
 	public static function prices_as_of( string $model ): ?string {
-		return self::catalogue()[ $model ]['as_of'] ?? null;
+		return self::catalog()[ $model ]['as_of'] ?? null;
 	}
 
 	/**
@@ -136,10 +136,10 @@ final class Models {
 	 *
 	 * @return array<string, Model_Entry>
 	 */
-	private static function catalogue(): array {
+	private static function catalog(): array {
 		$defaults = array();
 
-		foreach ( self::CATALOGUE as $id => $entry ) {
+		foreach ( self::CATALOG as $id => $entry ) {
 			$defaults[ $id ] = $entry + array( 'as_of' => self::PRICES_AS_OF );
 		}
 
