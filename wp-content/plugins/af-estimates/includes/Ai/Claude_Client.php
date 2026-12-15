@@ -63,6 +63,18 @@ final class Claude_Client {
 	}
 
 	/**
+	 * Seconds a Messages API request may take.
+	 */
+	public static function timeout(): int {
+		/**
+		 * Filters how many seconds a Messages API request may take before the lead is priced by hand.
+		 *
+		 * @param int $seconds 60 by default.
+		 */
+		return max( 1, (int) apply_filters( 'af_estimates_api_timeout', self::TIMEOUT ) );
+	}
+
+	/**
 	 * The base URL: the AF_ESTIMATES_API_BASE constant when defined (the Docker stack points it at a stand-in
 	 * server), otherwise the public API.
 	 */
@@ -121,7 +133,7 @@ final class Claude_Client {
 		return array(
 			'url'  => $this->base_url . '/v1/messages',
 			'args' => array(
-				'timeout' => self::TIMEOUT,
+				'timeout' => self::timeout(),
 				'headers' => $headers,
 				'body'    => (string) wp_json_encode( $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
 			),
@@ -144,10 +156,10 @@ final class Claude_Client {
 		$meta['duration_ms'] = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 		if ( is_wp_error( $response ) ) {
-			$message = strtolower( $response->get_error_message() );
-			$timeout = str_contains( $message, 'timed out' ) || str_contains( $message, 'curl error 28' );
+			// Transports word their errors differently, so a failure that used up nearly all the allowed time is the timeout.
+			$timed_out = $meta['duration_ms'] >= 0.9 * $request['args']['timeout'] * 1000;
 
-			return Claude_Result::failure( $timeout ? Claude_Result::TIMEOUT : Claude_Result::CONNECTION, $meta );
+			return Claude_Result::failure( $timed_out ? Claude_Result::TIMEOUT : Claude_Result::CONNECTION, $meta );
 		}
 
 		$meta['http_status'] = (int) wp_remote_retrieve_response_code( $response );
