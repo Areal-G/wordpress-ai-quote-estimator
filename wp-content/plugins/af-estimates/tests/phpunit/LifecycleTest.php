@@ -156,6 +156,61 @@ final class LifecycleTest extends Test_Case {
 		$this->assertSame( 'AF-2024-10000', $this->make_lead( array( 'created_at' => '2024-03-02 12:00:00' ) )['reference'] );
 	}
 
+	public function test_a_reference_taken_by_a_parallel_request_moves_to_the_next_number(): void {
+		global $wpdb;
+
+		$year     = wp_date( 'Y' );
+		$parallel = null;
+		$racer    = function ( string $query ) use ( &$parallel ): string {
+			if ( null === $parallel && str_starts_with( $query, 'INSERT INTO `' . Schema::leads_table() . '`' ) ) {
+				$parallel = false;
+				$parallel = $this->make_lead( array( 'name' => 'Parallel Visitor' ) );
+			}
+
+			return $query;
+		};
+
+		$suppressed = $wpdb->suppress_errors( true );
+		add_filter( 'query', $racer );
+		$lead = $this->make_lead();
+		remove_filter( 'query', $racer );
+		$wpdb->suppress_errors( $suppressed );
+
+		$this->assertIsArray( $parallel );
+		$this->assertSame( 'AF-' . $year . '-0001', $parallel['reference'] );
+		$this->assertSame( 'AF-' . $year . '-0002', $lead['reference'] );
+		$this->assertSame( 'Jordan Reyes', $lead['name'] );
+	}
+
+	public function test_any_other_insert_failure_is_not_retried(): void {
+		global $wpdb;
+
+		$inserts = 0;
+		$breaker = static function ( string $query ) use ( &$inserts ): string {
+			if ( str_starts_with( $query, 'INSERT INTO `' . Schema::leads_table() . '`' ) ) {
+				++$inserts;
+				return str_replace( '`' . Schema::leads_table() . '`', '`missing_table`', $query );
+			}
+
+			return $query;
+		};
+
+		$suppressed = $wpdb->suppress_errors( true );
+		add_filter( 'query', $breaker );
+
+		try {
+			$this->make_lead();
+			$this->fail( 'The lead should not be saved.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'could not be saved', $e->getMessage() );
+		} finally {
+			remove_filter( 'query', $breaker );
+			$wpdb->suppress_errors( $suppressed );
+		}
+
+		$this->assertSame( 1, $inserts );
+	}
+
 	public function test_visitor_tokens_are_random_and_only_their_hash_matches(): void {
 		$token = Visitor_Token::generate();
 		$hash  = Visitor_Token::hash( $token );
