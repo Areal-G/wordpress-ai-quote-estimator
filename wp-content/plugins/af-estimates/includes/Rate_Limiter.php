@@ -59,6 +59,8 @@ final class Rate_Limiter {
 	 *
 	 * @param string $bucket Bucket name, up to 64 characters.
 	 * @param int    $limit  Requests allowed per window.
+	 *
+	 * @phpstan-impure Each call counts a request, so two calls with the same arguments can answer differently.
 	 */
 	public function consume( string $bucket, int $limit ): int {
 		global $wpdb;
