@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The rules for an estimate request, with a message per field that the form shows next to that field. Used by the
- * REST route and by Submissions::submit(), so both apply exactly the same rules.
+ * REST route and by Estimate_Service::submit(), so both apply exactly the same rules.
  *
  * @phpstan-type Visitor_Request array{
  *     project_type: string,

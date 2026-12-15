@@ -110,7 +110,7 @@ final class Plugin {
 	 * Registers the REST routes.
 	 */
 	public function register_routes(): void {
-		( new Rest_Controller( fn(): Submissions => $this->submissions(), $this->submissions_validator() ) )->register_routes();
+		( new Rest_Controller( fn(): Estimate_Service => $this->estimate_service(), $this->request_validator() ) )->register_routes();
 	}
 
 	/**
@@ -229,10 +229,10 @@ final class Plugin {
 	/**
 	 * The estimate flow behind the REST routes.
 	 */
-	public function submissions(): Submissions {
+	public function estimate_service(): Estimate_Service {
 		$book = $this->price_book();
 
-		return new Submissions(
+		return new Estimate_Service(
 			$this->settings(),
 			$book,
 			$this->leads(),
@@ -246,7 +246,7 @@ final class Plugin {
 	/**
 	 * Checks estimate request fields against the current project types.
 	 */
-	public function submissions_validator(): Request_Validator {
+	public function request_validator(): Request_Validator {
 		return new Request_Validator( array_keys( $this->price_book()->project_types() ) );
 	}
 

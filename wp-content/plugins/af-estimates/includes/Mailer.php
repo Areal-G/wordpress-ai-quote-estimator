@@ -498,7 +498,7 @@ final class Mailer {
 	 * @param string $reason Why the lead is priced by hand.
 	 */
 	private function reply_by_text( string $reason ): string {
-		return (string) wp_date( __( 'l, F j, g:i a', 'af-estimates' ), (int) strtotime( Submissions::reply_by( $reason ) ) );
+		return (string) wp_date( __( 'l, F j, g:i a', 'af-estimates' ), (int) strtotime( Estimate_Service::reply_by( $reason ) ) );
 	}
 
 	/**
