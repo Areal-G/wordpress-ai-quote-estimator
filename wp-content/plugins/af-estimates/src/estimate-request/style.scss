@@ -43,7 +43,7 @@
 	}
 
 	:focus-visible {
-		outline: 3px solid color(brass-ink);
+		outline: 3px solid $focus-color;
 		outline-offset: 2px;
 	}
 }
@@ -91,6 +91,7 @@
 .af-estimate__hint {
 	margin: 0;
 	font-size: 0.875rem;
+	line-height: 1.45;
 	color: color(muted);
 }
 
@@ -157,7 +158,7 @@ textarea.af-estimate__input {
 	}
 
 	&:has(input:focus-visible) {
-		outline: 3px solid color(brass-ink);
+		outline: 3px solid $focus-color;
 		outline-offset: 2px;
 	}
 }
