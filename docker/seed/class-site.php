@@ -95,8 +95,10 @@ final class Site {
 
 	/**
 	 * Builds the pages and the reading and privacy settings.
+	 *
+	 * @param int $author_id The owner, shown as each page's author (otherwise the editor says "no author").
 	 */
-	public static function build_pages(): void {
+	public static function build_pages( int $author_id ): void {
 		foreach ( self::STARTER_CONTENT as list( $slug, $post_type ) ) {
 			$starter = get_page_by_path( $slug, OBJECT, $post_type );
 			if ( $starter instanceof WP_Post ) {
@@ -106,6 +108,7 @@ final class Site {
 
 		foreach ( self::PAGES as $page ) {
 			self::upsert_page(
+				$author_id,
 				$page['slug'],
 				$page['title'],
 				sprintf( '<!-- wp:pattern %s /-->', wp_json_encode( array( 'slug' => $page['pattern'] ), JSON_UNESCAPED_SLASHES ) ),
@@ -114,11 +117,12 @@ final class Site {
 			);
 		}
 
-		$front_page = self::upsert_page( 'home', 'Home', '' );
+		$front_page = self::upsert_page( $author_id, 'home', 'Home', '' );
 		update_option( 'show_on_front', 'page' );
 		update_option( 'page_on_front', $front_page );
 
 		$privacy_page = self::upsert_page(
+			$author_id,
 			'privacy-policy',
 			'Privacy policy',
 			self::privacy_policy(),
@@ -132,9 +136,10 @@ final class Site {
 	 * Gives the owner's account Areal J's name, as the admin screens greet the owner.
 	 *
 	 * @param string $login The owner's user name.
+	 * @return int The owner's user ID.
 	 * @throws RuntimeException When there is no such user.
 	 */
-	public static function name_owner( string $login ): void {
+	public static function name_owner( string $login ): int {
 		$user = get_user_by( 'login', $login );
 		if ( ! $user instanceof WP_User ) {
 			throw new RuntimeException( sprintf( 'There is no user called "%s" to name as the owner.', esc_html( $login ) ) );
@@ -152,6 +157,8 @@ final class Site {
 		if ( is_wp_error( $updated ) ) {
 			throw new RuntimeException( 'Could not name the owner: ' . esc_html( $updated->get_error_message() ) );
 		}
+
+		return $user->ID;
 	}
 
 	/**
@@ -185,6 +192,7 @@ final class Site {
 	/**
 	 * Creates a published page, or brings the existing one with that slug up to date.
 	 *
+	 * @param int    $author_id The page's author.
 	 * @param string $slug     Page slug.
 	 * @param string $title    Page title.
 	 * @param string $content  Block markup.
@@ -193,9 +201,10 @@ final class Site {
 	 * @return int The page ID.
 	 * @throws RuntimeException When WordPress refuses the page.
 	 */
-	private static function upsert_page( string $slug, string $title, string $content, string $template = '', string $excerpt = '' ): int {
+	private static function upsert_page( int $author_id, string $slug, string $title, string $content, string $template = '', string $excerpt = '' ): int {
 		$page = array(
 			'post_type'    => 'page',
+			'post_author'  => $author_id,
 			'post_status'  => 'publish',
 			'post_name'    => $slug,
 			'post_title'   => $title,
