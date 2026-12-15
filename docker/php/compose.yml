@@ -1,9 +1,12 @@
 # Runs the PHP checks with no PHP on the host: `bin/composer lint`, `bin/composer analyse`, `bin/composer test`.
-name: af-php-tools
-
+# bin/composer sets the project name, so checkouts and PHP versions running side by side keep their own database.
 services:
     php:
-        build: .
+        build:
+            context: .
+            args:
+                PHP_IMAGE: ${PHP_IMAGE:?bin/composer sets PHP_IMAGE}
+        image: af-php-tools:php${PHP_VERSION:-8.3}
         volumes:
             - ../..:/app
         environment:
@@ -16,7 +19,7 @@ services:
                 condition: service_healthy
 
     db:
-        image: mariadb:11.4
+        image: mariadb:11.4.14@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
         environment:
             MARIADB_DATABASE: wordpress_tests
             MARIADB_USER: tests

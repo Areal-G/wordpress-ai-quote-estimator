@@ -2,19 +2,43 @@
 # Runs Composer in the PHP tools container, for example `bin/composer lint`, `bin/composer analyse`,
 # `bin/composer test`. Only the tests need the database, so the other commands skip starting it.
 # `bin/composer down` stops the test database again.
+#
+# PHP_VERSION=8.1 runs the checks on the oldest PHP the plugin and theme support (default 8.3).
+# PHP_TOOLS_PROJECT names the Compose project (default af-php-tools, plus the PHP version), so two checkouts can
+# run their tests at the same time without sharing a database.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 compose_file="$root/docker/php/compose.yml"
 
-case "${1:-}" in
-	down)
-		exec docker compose -f "$compose_file" down --volumes
+PHP_VERSION=${PHP_VERSION:-8.3}
+case "$PHP_VERSION" in
+	8.3)
+		PHP_IMAGE=wordpress:cli-3.0.1-php8.3@sha256:ce858a4116effc45127173590cca21f7440fb9ec226e42f7e4056da25a64d4f2
 		;;
-	test)
-		exec docker compose -f "$compose_file" run --rm php composer "$@"
+	8.1)
+		PHP_IMAGE=wordpress:cli-php8.1@sha256:ab5fb76caa861f32c21e1d95a057f52007f4af7130fb16a0f68874dabe0549a4
 		;;
 	*)
-		exec docker compose -f "$compose_file" run --rm --no-deps php composer "$@"
+		echo "PHP_VERSION must be 8.1 or 8.3, got $PHP_VERSION." >&2
+		exit 1
+		;;
+esac
+export PHP_VERSION PHP_IMAGE
+
+project=${PHP_TOOLS_PROJECT:-af-php-tools}-php$(echo "$PHP_VERSION" | tr -d .)
+compose() {
+	docker compose -p "$project" -f "$compose_file" "$@"
+}
+
+case "${1:-}" in
+	down)
+		compose down --volumes
+		;;
+	test)
+		compose run --rm php composer "$@"
+		;;
+	*)
+		compose run --rm --no-deps php composer "$@"
 		;;
 esac
