@@ -54,10 +54,10 @@ final class OutputValidatorTest extends Test_Case {
 	}
 
 	public function test_unknown_keys_are_dropped(): void {
-		$output = $this->validate( array( 'items' => array( self::line( 'roof.replace', 1 ), self::line( 'demo.kitchen', 1 ) ) ) );
+		$output = $this->validate( array( 'items' => array( self::line( 'roof.replace', 1 ), self::line( 'demolition.kitchen', 1 ) ) ) );
 
 		$this->assertNotNull( $output );
-		$this->assertSame( array( 'demo.kitchen' ), array_column( $output['items'], 'key' ) );
+		$this->assertSame( array( 'demolition.kitchen' ), array_column( $output['items'], 'key' ) );
 	}
 
 	public function test_zero_negative_fractional_and_over_max_quantities_are_dropped(): void {
@@ -65,7 +65,7 @@ final class OutputValidatorTest extends Test_Case {
 		$output = $this->validate(
 			array(
 				'items' => array(
-					self::line( 'demo.kitchen', 0 ),
+					self::line( 'demolition.kitchen', 0 ),
 					self::line( 'cab.semi', -2 ),
 					self::line( 'ctr.quartz', 1.5 ),
 					self::line( 'tile.wall', '30' ),
@@ -134,7 +134,7 @@ final class OutputValidatorTest extends Test_Case {
 				),
 				'items'        => array(
 					array(
-						'key'      => 'demo.kitchen',
+						'key'      => 'demolition.kitchen',
 						'quantity' => 1,
 						'note'     => $text,
 					),

@@ -107,12 +107,12 @@ describe('the estimate result', () => {
 		// Header, 11 lines, management, total.
 		expect(rows).toHaveLength(14);
 		expect(rows[2]).toHaveTextContent(
-			'Semi-custom cabinets, supplied and fitted'
+			'Semi-custom cabinets, installed'
 		);
 		expect(rows[2]).toHaveTextContent('22 lin ft');
 		expect(rows[2]).toHaveTextContent('$13,200');
 		expect(rows[3]).toHaveTextContent('38 sq ft');
-		expect(rows[8]).toHaveTextContent('Recessed light, wired and fitted');
+		expect(rows[8]).toHaveTextContent('Recessed light, wired and installed');
 		expect(within(rows[8]).getAllByRole('cell')[0]).toHaveTextContent(
 			/^6$/
 		);

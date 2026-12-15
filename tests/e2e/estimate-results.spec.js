@@ -57,7 +57,7 @@ test.describe('a priced estimate', () => {
 			await expect(estimatePage.itemRow(line)).toBeVisible();
 		}
 		await expect(
-			estimatePage.itemRow('Recessed light, wired and fitted')
+			estimatePage.itemRow('Recessed light, wired and installed')
 		).toContainText('6');
 		const management = estimatePage.itemRow(/Project management/);
 		await expect(management).toContainText('12%');

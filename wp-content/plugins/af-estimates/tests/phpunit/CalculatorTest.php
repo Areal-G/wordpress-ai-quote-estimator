@@ -102,12 +102,12 @@ final class CalculatorTest extends Test_Case {
 					'note'     => '',
 				),
 				array(
-					'key'      => 'demo.kitchen',
+					'key'      => 'demolition.kitchen',
 					'quantity' => 0,
 					'note'     => '',
 				),
 				array(
-					'key'      => 'demo.kitchen',
+					'key'      => 'demolition.kitchen',
 					'quantity' => 1000,
 					'note'     => '',
 				),

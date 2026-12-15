@@ -97,7 +97,7 @@ final class RestApiTest extends Test_Case {
 		$this->assertSame( 42700, $data['high'] );
 		$this->assertSame( 'USD', $data['currency'] );
 		$this->assertCount( 11, $data['items'] );
-		$this->assertSame( 'demo.kitchen', $data['items'][0]['key'] );
+		$this->assertSame( 'demolition.kitchen', $data['items'][0]['key'] );
 		$this->assertSame(
 			array(
 				'percent' => 12,
