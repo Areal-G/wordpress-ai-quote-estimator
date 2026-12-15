@@ -11,6 +11,7 @@ namespace AlderFinch\Seed;
 
 use AlderFinch\Estimates\Settings;
 use RuntimeException;
+use WP_Block_Patterns_Registry;
 use WP_Post;
 use WP_User;
 
@@ -27,7 +28,11 @@ final class Site {
 	 * The pages, each built from one theme pattern. A page whose pattern has no lead paragraph gets an excerpt,
 	 * which the theme prints as its meta description.
 	 *
-	 * @var list<array{slug: string, title: string, pattern: string, template?: string, excerpt?: string}>
+	 * Most pages keep a reference to their pattern, so the prices and projects in them stay in step with the price
+	 * book and the theme. A page marked `copy` gets the pattern's blocks instead, so the owner edits them in place:
+	 * the estimate page's form settings are then in the block's own sidebar, not behind "Edit pattern".
+	 *
+	 * @var list<array{slug: string, title: string, pattern: string, copy?: bool, template?: string, excerpt?: string}>
 	 */
 	public const PAGES = array(
 		array(
@@ -64,6 +69,7 @@ final class Site {
 			'slug'     => 'get-an-estimate',
 			'title'    => 'Get an estimate',
 			'pattern'  => 'alder-finch/estimate',
+			'copy'     => true,
 			'template' => 'estimate',
 			'excerpt'  => 'Describe your kitchen, bathroom or whole-home project and see a price range in about a minute, line by line from our own price book. No phone call needed.',
 		),
@@ -111,11 +117,15 @@ final class Site {
 				$author_id,
 				$page['slug'],
 				$page['title'],
-				sprintf( '<!-- wp:pattern %s /-->', wp_json_encode( array( 'slug' => $page['pattern'] ), JSON_UNESCAPED_SLASHES ) ),
+				( $page['copy'] ?? false )
+					? self::pattern_blocks( $page['pattern'] )
+					: sprintf( '<!-- wp:pattern %s /-->', wp_json_encode( array( 'slug' => $page['pattern'] ), JSON_UNESCAPED_SLASHES ) ),
 				$page['template'] ?? '',
 				$page['excerpt'] ?? ''
 			);
 		}
+
+		self::edit_pages_in_their_template( $author_id );
 
 		$front_page = self::upsert_page( $author_id, 'home', 'Home', '' );
 		update_option( 'show_on_front', 'page' );
@@ -231,6 +241,42 @@ final class Site {
 		}
 
 		return $page_id;
+	}
+
+	/**
+	 * Opens the owner's pages in the editor inside their template, as the visitor sees them. Otherwise the editor
+	 * draws the page title in a narrow column above full-width content, and on the estimate page that title sits on
+	 * top of the form's own heading. The setting is the editor's "Show template" choice, saved for this theme.
+	 *
+	 * @param int $user_id The owner.
+	 */
+	private static function edit_pages_in_their_template( int $user_id ): void {
+		global $wpdb;
+
+		$meta_key    = $wpdb->get_blog_prefix() . 'persisted_preferences';
+		$preferences = get_user_meta( $user_id, $meta_key, true );
+		$preferences = is_array( $preferences ) ? $preferences : array();
+
+		$preferences['core']['renderingModes'][ get_stylesheet() ]['page'] = 'template-locked';
+		$preferences['_modified'] = gmdate( 'Y-m-d\TH:i:s.v\Z' );
+
+		update_user_meta( $user_id, $meta_key, $preferences );
+	}
+
+	/**
+	 * The blocks of a registered theme pattern.
+	 *
+	 * @param string $slug Pattern slug.
+	 * @return string Block markup.
+	 * @throws RuntimeException When the theme has not registered the pattern.
+	 */
+	private static function pattern_blocks( string $slug ): string {
+		$pattern = WP_Block_Patterns_Registry::get_instance()->get_registered( $slug );
+		if ( null === $pattern || '' === trim( (string) $pattern['content'] ) ) {
+			throw new RuntimeException( sprintf( 'The theme has no "%s" pattern: activate alder-finch before the pages are built.', esc_html( $slug ) ) );
+		}
+
+		return trim( (string) $pattern['content'] );
 	}
 
 	/**
