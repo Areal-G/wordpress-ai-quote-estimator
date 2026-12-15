@@ -339,6 +339,18 @@ final class RestApiTest extends Test_Case {
 		$this->assertSame( 200, $this->post_json( '/estimates', $this->kitchen_request() )->get_status() );
 	}
 
+	public function test_one_ipv6_slash_64_shares_one_visitor_limit(): void {
+		self::set_settings( array( 'visitor_limit' => 1 ) );
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:5:6::10';
+		$this->kitchen_estimate();
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:5:6:dead:beef:0:1';
+		$this->assertSame( 429, $this->post_json( '/estimates', $this->kitchen_request() )->get_status() );
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:5:7::10';
+		$this->assertSame( 200, $this->post_json( '/estimates', $this->kitchen_request() )->get_status() );
+	}
+
 	public function test_forwarded_headers_do_not_change_the_visitor(): void {
 		self::set_settings( array( 'visitor_limit' => 1 ) );
 		$this->kitchen_estimate();

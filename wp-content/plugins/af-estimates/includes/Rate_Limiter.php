@@ -9,16 +9,22 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Estimates;
 
+use AlderFinch\Estimates\Data\Schema;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A sliding one-hour window of request times per bucket, kept in a transient. Each estimate costs an API call,
- * so the limits cap both one visitor's requests and the site's total spend.
+ * A sliding one-hour window per bucket, counted in one-minute slots of the rate-limit table. Each estimate costs an
+ * API call, so the limits cap both one visitor's requests and the site's total spend.
+ *
+ * Taking a slot is one atomic increment followed by a count, so parallel requests cannot all pass on the same
+ * stale number: each one counts the others' hits too. A request that finds the bucket over its limit gives its hit
+ * back. Two racing requests can then both be refused, which is the safe way to be wrong for a spending cap.
  */
 final class Rate_Limiter {
 
-	public const PREFIX = 'af_estimates_rl_';
 	public const WINDOW = HOUR_IN_SECONDS;
+	public const SLOT   = MINUTE_IN_SECONDS;
 
 	/**
 	 * Returns the current time; replaceable in tests.
@@ -37,34 +43,59 @@ final class Rate_Limiter {
 	}
 
 	/**
-	 * Seconds until the bucket has room again, or 0 when it has room now.
+	 * Takes one request from the bucket when it has room. Returns 0 when the request may go ahead (and is counted),
+	 * or the seconds until the bucket has room again (and the request is not counted).
 	 *
-	 * @param string $bucket Bucket name.
+	 * @param string $bucket Bucket name, up to 64 characters.
 	 * @param int    $limit  Requests allowed per hour.
 	 */
-	public function retry_after( string $bucket, int $limit ): int {
-		$hits = $this->hits( $bucket );
+	public function consume( string $bucket, int $limit ): int {
+		global $wpdb;
 
-		if ( count( $hits ) < $limit ) {
+		$table = Schema::rate_limits_table();
+		$slot  = $this->current_slot();
+
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (bucket, slot, hits) VALUES (%s, %d, 1) ON DUPLICATE KEY UPDATE hits = hits + 1", $bucket, $slot ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; one atomic increment.
+
+		$slots = $this->slots( $bucket );
+		$total = array_sum( $slots );
+
+		if ( $total <= $limit ) {
 			return 0;
 		}
 
-		// Room comes back when the oldest hit that keeps the bucket full leaves the window.
-		$oldest = $hits[ count( $hits ) - $limit ];
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET hits = hits - 1 WHERE bucket = %s AND slot = %d AND hits > 0", $bucket, $slot ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; gives the refused hit back.
 
-		return max( 1, $oldest + self::WINDOW - ( $this->clock )() );
+		return $this->wait_for_room( $slots, $total - $limit );
 	}
 
 	/**
-	 * Counts a request in the bucket.
+	 * Requests counted in the bucket over the last hour.
 	 *
 	 * @param string $bucket Bucket name.
 	 */
-	public function record( string $bucket ): void {
-		$hits   = $this->hits( $bucket );
-		$hits[] = ( $this->clock )();
+	public function count( string $bucket ): int {
+		return array_sum( $this->slots( $bucket ) );
+	}
 
-		set_transient( $this->key( $bucket ), $hits, self::WINDOW );
+	/**
+	 * Deletes slots that have left the window, for every bucket. Run by the daily purge.
+	 */
+	public function prune(): void {
+		global $wpdb;
+
+		$table = Schema::rate_limits_table();
+
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE slot <= %d", $this->current_slot() - $this->slots_per_window() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+	}
+
+	/**
+	 * Empties every bucket.
+	 */
+	public static function reset(): void {
+		global $wpdb;
+
+		$wpdb->query( 'DELETE FROM ' . Schema::rate_limits_table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Custom table, no input.
 	}
 
 	/**
@@ -77,33 +108,56 @@ final class Rate_Limiter {
 	}
 
 	/**
-	 * Request times inside the window, oldest first.
+	 * Hits per slot inside the window, oldest first.
 	 *
 	 * @param string $bucket Bucket name.
-	 * @return list<int>
+	 * @return array<int, int> Hits keyed by slot number.
 	 */
-	private function hits( string $bucket ): array {
-		$stored = get_transient( $this->key( $bucket ) );
-		$since  = ( $this->clock )() - self::WINDOW;
-		$hits   = array();
+	private function slots( string $bucket ): array {
+		global $wpdb;
 
-		foreach ( is_array( $stored ) ? $stored : array() as $time ) {
-			if ( is_int( $time ) && $time > $since ) {
-				$hits[] = $time;
-			}
+		$table = Schema::rate_limits_table();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT slot, hits FROM {$table} WHERE bucket = %s AND slot > %d ORDER BY slot ASC", $bucket, $this->current_slot() - $this->slots_per_window() ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+		$slots = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$slots[ (int) $row['slot'] ] = (int) $row['hits'];
 		}
 
-		sort( $hits );
-
-		return $hits;
+		return $slots;
 	}
 
 	/**
-	 * The transient name for a bucket.
+	 * Seconds until enough of the oldest hits leave the window to make room.
 	 *
-	 * @param string $bucket Bucket name.
+	 * @param array<int, int> $slots  Hits keyed by slot, oldest first, including the refused hit.
+	 * @param int             $excess How many hits must leave.
 	 */
-	private function key( string $bucket ): string {
-		return self::PREFIX . $bucket;
+	private function wait_for_room( array $slots, int $excess ): int {
+		$left = 0;
+
+		foreach ( $slots as $slot => $hits ) {
+			$left += $hits;
+
+			if ( $left >= $excess ) {
+				return max( 1, ( $slot + $this->slots_per_window() ) * self::SLOT - ( $this->clock )() );
+			}
+		}
+
+		return self::WINDOW;
+	}
+
+	/**
+	 * The slot the current time falls in.
+	 */
+	private function current_slot(): int {
+		return intdiv( ( $this->clock )(), self::SLOT );
+	}
+
+	/**
+	 * Slots in one window.
+	 */
+	private function slots_per_window(): int {
+		return intdiv( self::WINDOW, self::SLOT );
 	}
 }

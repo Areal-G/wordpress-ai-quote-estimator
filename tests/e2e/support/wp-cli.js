@@ -90,10 +90,11 @@ export async function getSetting(key) {
 
 /**
  * Every test comes from the same address, so the per-visitor and per-site
- * hourly counters (transients) are cleared before tests that ask for estimates.
+ * hourly counters (the rate-limit table) are emptied before tests that ask
+ * for estimates.
  */
 export async function clearEstimateLimits() {
-	await wp('transient', 'delete', '--all');
+	await wp('eval', '\\AlderFinch\\Estimates\\Rate_Limiter::reset();');
 }
 
 /**

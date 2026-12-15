@@ -104,10 +104,11 @@ final class Plugin {
 	}
 
 	/**
-	 * WP-Cron callback for the daily retention purge.
+	 * WP-Cron callback for the daily purge: old leads and spent rate-limit slots.
 	 */
 	public function run_retention_purge(): void {
 		( new Retention( $this->leads(), $this->settings() ) )->purge();
+		( new Rate_Limiter() )->prune();
 	}
 
 	/**

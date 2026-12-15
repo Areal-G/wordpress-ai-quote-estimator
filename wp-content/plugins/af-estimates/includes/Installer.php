@@ -67,14 +67,15 @@ final class Installer {
 	}
 
 	/**
-	 * Deleting the plugin: tables, options, transients (rate-limit counters, admin notices) and scheduled jobs.
+	 * Deleting the plugin: tables (rate-limit counters included), options, transients (admin notices) and scheduled
+	 * jobs.
 	 */
 	public static function uninstall(): void {
 		global $wpdb;
 
 		self::deactivate();
 
-		foreach ( array( Schema::events_table(), Schema::leads_table() ) as $table ) {
+		foreach ( array( Schema::events_table(), Schema::leads_table(), Schema::rate_limits_table() ) as $table ) {
 			$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Removing the plugin's own tables.
 		}
 
