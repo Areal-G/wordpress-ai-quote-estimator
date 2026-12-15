@@ -14,6 +14,8 @@ services:
             WP_TESTS_DB_NAME: wordpress_tests
             WP_TESTS_DB_USER: tests
             WP_TESTS_DB_PASSWORD: tests
+            # AF_WRITE_FIXTURES=1 bin/composer test -- --filter BlockRenderTest rewrites the block's HTML fixtures.
+            AF_WRITE_FIXTURES: ${AF_WRITE_FIXTURES:-}
         depends_on:
             db:
                 condition: service_healthy
