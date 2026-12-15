@@ -45,6 +45,28 @@
 	margin: 0 0 4px;
 }
 
+/* Assumed, Not included and Open questions read as lists. */
+.af-admin .af-bullet-list {
+	margin: 0 0 0 1.25em;
+	list-style: disc;
+}
+
+.af-admin .af-bullet-list li {
+	margin: 0 0 4px;
+}
+
+/* A price-book key is one token; it never breaks mid-word. */
+.af-admin .af-key {
+	white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+
+	.af-admin .af-key {
+		display: none;
+	}
+}
+
 .af-admin .af-delete-link,
 .af-admin .row-actions .delete a {
 	color: #b32d2e;

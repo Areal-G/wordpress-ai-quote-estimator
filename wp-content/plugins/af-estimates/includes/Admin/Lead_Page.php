@@ -265,7 +265,7 @@ final class Lead_Page {
 					<tr>
 						<th scope="row">
 							<?php echo esc_html( (string) ( $item['label'] ?? '' ) ); ?>
-							<code><?php echo esc_html( (string) ( $item['key'] ?? '' ) ); ?></code>
+							<code class="af-key"><?php echo esc_html( (string) ( $item['key'] ?? '' ) ); ?></code>
 							<?php if ( '' !== (string) ( $item['note'] ?? '' ) ) : ?>
 								<span class="af-subline"><?php echo esc_html( (string) $item['note'] ); ?></span>
 							<?php endif; ?>
@@ -335,7 +335,7 @@ final class Lead_Page {
 					<?php if ( array() === $lines ) : ?>
 						<p class="af-muted"><?php esc_html_e( 'None', 'af-estimates' ); ?></p>
 					<?php else : ?>
-						<ul class="af-plain-list">
+						<ul class="af-bullet-list">
 							<?php foreach ( $lines as $line ) : ?>
 								<li><?php echo esc_html( $line ); ?></li>
 							<?php endforeach; ?>

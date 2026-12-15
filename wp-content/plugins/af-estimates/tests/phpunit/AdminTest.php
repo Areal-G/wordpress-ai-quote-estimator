@@ -608,7 +608,8 @@ final class AdminTest extends Test_Case {
 		$this->assertStringContainsString( 'Galley kitchen, about 12 by 10 feet', $html );
 		$this->assertStringContainsString( '$30,300 – $42,700', $html );
 		$this->assertStringContainsString( 'Price book item', $html );
-		$this->assertStringContainsString( '<code>demolition.kitchen</code>', $html );
+		$this->assertStringContainsString( '<code class="af-key">demolition.kitchen</code>', $html, 'Keys stay on one line.' );
+		$this->assertMatchesRegularExpression( '/<h3>Assumed<\/h3>\s*<ul class="af-bullet-list">/', $html, 'The notes are bulleted lists.' );
 		$this->assertStringContainsString( 'Project management (12%)', $html );
 		$this->assertStringContainsString( 'Sent to webhook', $html );
 		$this->assertStringContainsString( '>Endpoint<', $html );
