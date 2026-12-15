@@ -182,7 +182,7 @@ final class Leads_Page {
 					<?php
 					echo esc_html(
 						null !== $stats['median_low'] && null !== $stats['median_high']
-							? Money::short( $stats['median_low'] ) . '–' . Money::short( $stats['median_high'] )
+							? Money::short_range( $stats['median_low'], $stats['median_high'] )
 							: __( 'None yet', 'af-estimates' )
 					);
 					?>
