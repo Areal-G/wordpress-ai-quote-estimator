@@ -87,6 +87,7 @@ final class Installer {
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( Retention::HOOK );
 		wp_unschedule_hook( Webhook_Dispatcher::HOOK );
+		wp_unschedule_hook( Mailer::HOOK );
 	}
 
 	/**

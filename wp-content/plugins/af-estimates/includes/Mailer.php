@@ -16,16 +16,26 @@ use AlderFinch\Estimates\Pricing\Price_Book;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Plain-text emails: the owner's new-lead notice, and the visitor's copy of the estimate (or the receipt for a
- * request priced by hand). Every send is logged on the lead.
+ * The owner's new-lead notice, and the visitor's copy of the estimate (or the receipt for a request priced by hand).
+ *
+ * - Sent from WP-Cron right after the lead is saved (queue()), so the visitor never waits on the mail server. Only
+ *   "Email me a copy" sends while the visitor waits, because they asked for it and are told whether it worked.
+ * - HTML with a plain-text part, from the business name. Visitor emails reply to the business.
+ * - One address gets at most RECIPIENT_DAILY_LIMIT visitor emails a day, so the form cannot be used to flood a
+ *   stranger's inbox.
+ * - Every send is logged on the lead.
  *
  * @phpstan-import-type Lead from Lead_Repository
+ * @phpstan-type Message array{subject: string, lines: list<string>}
  */
 final class Mailer {
 
 	public const OWNER_NOTICE    = 'owner_notice';
 	public const VISITOR_COPY    = 'visitor_copy';
 	public const VISITOR_RECEIPT = 'visitor_receipt';
+
+	public const HOOK                  = 'af_estimates_send_emails';
+	public const RECIPIENT_DAILY_LIMIT = 3;
 
 	/**
 	 * The owner's settings.
@@ -49,16 +59,68 @@ final class Mailer {
 	private Event_Repository $events;
 
 	/**
+	 * Counts visitor emails per address over a day.
+	 *
+	 * @var Rate_Limiter
+	 */
+	private Rate_Limiter $recipients;
+
+	/**
 	 * Creates the mailer.
 	 *
-	 * @param Settings         $settings The owner's settings.
-	 * @param Price_Book       $book     Project type names and units.
-	 * @param Event_Repository $events   Where sends are logged.
+	 * @param Settings          $settings   The owner's settings.
+	 * @param Price_Book        $book       Project type names and units.
+	 * @param Event_Repository  $events     Where sends are logged.
+	 * @param Rate_Limiter|null $recipients Counts visitor emails per address; a one-day limiter when null.
 	 */
-	public function __construct( Settings $settings, Price_Book $book, Event_Repository $events ) {
-		$this->settings = $settings;
-		$this->book     = $book;
-		$this->events   = $events;
+	public function __construct( Settings $settings, Price_Book $book, Event_Repository $events, ?Rate_Limiter $recipients = null ) {
+		$this->settings   = $settings;
+		$this->book       = $book;
+		$this->events     = $events;
+		$this->recipients = $recipients ?? new Rate_Limiter( null, DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Schedules both emails for a new lead and starts the cron run. The visitor's email counts toward their address's
+	 * daily limit now, so the answer can say whether it is on its way: false when the address has had its emails for
+	 * the day (the owner is still told about the lead).
+	 *
+	 * @param Lead $lead The new lead.
+	 */
+	public function queue( array $lead ): bool {
+		$visitor = $this->take_recipient_slot( $lead );
+
+		wp_schedule_single_event( time(), self::HOOK, array( $lead['id'], $visitor ) );
+
+		// As with the webhook: run now rather than on the next page view, unless a system cron runs WP-Cron.
+		if ( ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) ) {
+			spawn_cron();
+		}
+
+		return $visitor;
+	}
+
+	/**
+	 * Sends a new lead's emails: the cron job queue() scheduled.
+	 *
+	 * @param Lead $lead    The lead.
+	 * @param bool $visitor Whether the visitor's email was allowed when the lead was queued.
+	 */
+	public function send_all( array $lead, bool $visitor ): void {
+		$this->notify_owner( $lead );
+
+		if ( $visitor ) {
+			$this->send_visitor_copy( $lead, true );
+		}
+	}
+
+	/**
+	 * Whether an address has had all the visitor emails it can get today.
+	 *
+	 * @param string $email Address.
+	 */
+	public function recipient_is_full( string $email ): bool {
+		return $this->recipients->count( self::recipient_bucket( $email ) ) >= self::RECIPIENT_DAILY_LIMIT;
 	}
 
 	/**
@@ -67,6 +129,54 @@ final class Mailer {
 	 * @param Lead $lead The new lead.
 	 */
 	public function notify_owner( array $lead ): bool {
+		$message = $this->owner_message( $lead );
+		$headers = array( sprintf( 'Reply-To: %s <%s>', self::header_text( $lead['name'] ), $lead['email'] ) );
+
+		return $this->send( $lead['id'], self::OWNER_NOTICE, $this->settings->notify_email(), $message, $headers );
+	}
+
+	/**
+	 * Emails the visitor their estimate, or a receipt when the lead is priced by hand. Nothing is sent once the
+	 * address has had its emails for the day.
+	 *
+	 * @param Lead $lead    The lead.
+	 * @param bool $counted Whether the email already counts toward the address's limit (queued with the lead).
+	 */
+	public function send_visitor_copy( array $lead, bool $counted = false ): bool {
+		if ( ! $counted && ! $this->take_recipient_slot( $lead ) ) {
+			return false;
+		}
+
+		$message  = $this->visitor_message( $lead );
+		$reply_to = '' !== $this->settings->business_email() ? $this->settings->business_email() : $this->settings->notify_email();
+		$headers  = array( sprintf( 'Reply-To: %s <%s>', self::header_text( $this->settings->business_name() ), $reply_to ) );
+
+		return $this->send( $lead['id'], $this->visitor_kind( $lead ), $lead['email'], $message, $headers );
+	}
+
+	/**
+	 * Counts one visitor email toward the address's daily limit. When the limit is reached, logs the email as held
+	 * back and returns false.
+	 *
+	 * @param Lead $lead The lead.
+	 */
+	private function take_recipient_slot( array $lead ): bool {
+		if ( 0 === $this->recipients->consume( self::recipient_bucket( $lead['email'] ), self::RECIPIENT_DAILY_LIMIT ) ) {
+			return true;
+		}
+
+		$this->log( $lead['id'], $this->visitor_kind( $lead ), $lead['email'], false, 'recipient_limit' );
+
+		return false;
+	}
+
+	/**
+	 * The owner's notice for a lead.
+	 *
+	 * @param Lead $lead The lead.
+	 * @return Message
+	 */
+	public function owner_message( array $lead ): array {
 		$project = $this->book->project_type_label( $lead['project_type'] );
 
 		if ( 'ai' === $lead['pricing'] && null !== $lead['estimate_low'] && null !== $lead['estimate_high'] ) {
@@ -112,24 +222,34 @@ final class Mailer {
 		/* translators: %s: link to the lead in the dashboard. */
 		$lines[] = sprintf( __( 'Open the lead: %s', 'af-estimates' ), admin_url( 'admin.php?page=af-estimates&lead=' . $lead['id'] ) );
 
-		$headers = array( sprintf( 'Reply-To: %s <%s>', $this->header_text( $lead['name'] ), $lead['email'] ) );
-
-		return $this->send( $lead['id'], self::OWNER_NOTICE, $this->settings->notify_email(), $subject, $lines, $headers );
+		return array(
+			'subject' => $subject,
+			'lines'   => $lines,
+		);
 	}
 
 	/**
-	 * Emails the visitor their estimate, or a receipt when the lead is priced by hand.
+	 * The visitor's email for a lead: the estimate, or the receipt for a request priced by hand.
 	 *
 	 * @param Lead $lead The lead.
+	 * @return Message
 	 */
-	public function send_visitor_copy( array $lead ): bool {
+	public function visitor_message( array $lead ): array {
 		$estimate = Lead_Repository::decode( $lead['estimate'] );
 
-		if ( 'ai' === $lead['pricing'] && array() !== $estimate ) {
-			return $this->send( $lead['id'], self::VISITOR_COPY, $lead['email'], $this->estimate_subject( $lead ), $this->estimate_lines( $lead, $estimate ) );
+		if ( self::VISITOR_COPY === $this->visitor_kind( $lead ) ) {
+			return array(
+				/* translators: 1: lead reference, 2: business name. */
+				'subject' => sprintf( __( 'Your estimate %1$s from %2$s', 'af-estimates' ), $lead['reference'], $this->settings->business_name() ),
+				'lines'   => $this->estimate_lines( $lead, $estimate ),
+			);
 		}
 
-		return $this->send( $lead['id'], self::VISITOR_RECEIPT, $lead['email'], $this->receipt_subject( $lead ), $this->receipt_lines( $lead ) );
+		return array(
+			/* translators: 1: lead reference, 2: business name. */
+			'subject' => sprintf( __( 'We have your request (%1$s) · %2$s', 'af-estimates' ), $lead['reference'], $this->settings->business_name() ),
+			'lines'   => $this->receipt_lines( $lead ),
+		);
 	}
 
 	/**
@@ -150,13 +270,82 @@ final class Mailer {
 	}
 
 	/**
-	 * Subject of the estimate email.
+	 * A message as HTML: blank lines separate paragraphs, lines starting "- " become a list, and web addresses
+	 * become links. Everything else is escaped.
+	 *
+	 * @param list<string> $lines Plain-text lines.
+	 */
+	public static function html( array $lines ): string {
+		$blocks = array();
+		$block  = array();
+
+		foreach ( array_merge( $lines, array( '' ) ) as $line ) {
+			if ( '' !== $line ) {
+				$block[] = $line;
+				continue;
+			}
+
+			if ( array() !== $block ) {
+				$blocks[] = self::html_block( $block );
+				$block    = array();
+			}
+		}
+
+		return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>'
+			. '<body style="margin:0;padding:24px;background:#ffffff;color:#1f2a24;font:16px/1.5 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;">'
+			. '<div style="max-width:600px;margin:0 auto;">' . implode( '', $blocks ) . '</div></body></html>';
+	}
+
+	/**
+	 * One paragraph or list.
+	 *
+	 * @param list<string> $block Lines of the block.
+	 */
+	private static function html_block( array $block ): string {
+		$html  = '';
+		$items = array();
+		$text  = array();
+
+		foreach ( $block as $line ) {
+			if ( str_starts_with( $line, '- ' ) ) {
+				$items[] = '<li>' . self::html_line( substr( $line, 2 ) ) . '</li>';
+				continue;
+			}
+
+			$text[] = self::html_line( $line );
+		}
+
+		if ( array() !== $text ) {
+			$html .= '<p style="margin:0 0 16px;">' . implode( '<br>', $text ) . '</p>';
+		}
+
+		if ( array() !== $items ) {
+			$html .= '<ul style="margin:0 0 16px;padding-left:20px;">' . implode( '', $items ) . '</ul>';
+		}
+
+		return $html;
+	}
+
+	/**
+	 * One line, escaped, with its web addresses linked.
+	 *
+	 * @param string $line Plain text.
+	 */
+	private static function html_line( string $line ): string {
+		return (string) preg_replace_callback(
+			'~https?://[^\s<]+~',
+			static fn( array $found ): string => '<a href="' . esc_url( html_entity_decode( $found[0], ENT_QUOTES ) ) . '" style="color:#2f5d46;">' . $found[0] . '</a>',
+			esc_html( $line )
+		);
+	}
+
+	/**
+	 * Which visitor email a lead gets.
 	 *
 	 * @param Lead $lead The lead.
 	 */
-	private function estimate_subject( array $lead ): string {
-		/* translators: 1: business name, 2: lead reference. */
-		return sprintf( __( 'Your estimate from %1$s (%2$s)', 'af-estimates' ), $this->company(), $lead['reference'] );
+	private function visitor_kind( array $lead ): string {
+		return 'ai' === $lead['pricing'] && array() !== Lead_Repository::decode( $lead['estimate'] ) ? self::VISITOR_COPY : self::VISITOR_RECEIPT;
 	}
 
 	/**
@@ -190,6 +379,7 @@ final class Mailer {
 		$management = is_array( $estimate['management'] ?? null ) ? $estimate['management'] : array();
 		/* translators: 1: percent, 2: price range. */
 		$lines[] = sprintf( __( '- Project management (%1$d%%): %2$s', 'af-estimates' ), (int) ( $management['percent'] ?? 0 ), Money::range( (int) ( $management['low'] ?? 0 ), (int) ( $management['high'] ?? 0 ) ) );
+		$lines[] = '';
 		/* translators: %s: rounding step, for example $100. */
 		$lines[] = sprintf( __( 'Totals are rounded to the nearest %s.', 'af-estimates' ), Money::format( (int) ( $estimate['round_to'] ?? 1 ) ) );
 
@@ -204,7 +394,12 @@ final class Mailer {
 		$this->append_list( $lines, __( 'Not included:', 'af-estimates' ), $excluded );
 
 		$questions = array_map( static fn( array $question ): string => (string) $question['question'], is_array( $estimate['questions'] ?? null ) ? $estimate['questions'] : array() );
-		$this->append_list( $lines, __( 'Answer these to narrow the range:', 'af-estimates' ), $questions );
+
+		if ( array() !== $questions ) {
+			$this->append_list( $lines, __( 'A few answers would narrow the range:', 'af-estimates' ), $questions );
+			$lines[] = '';
+			$lines[] = $this->answers_line();
+		}
 
 		array_push(
 			$lines,
@@ -217,20 +412,10 @@ final class Mailer {
 			'',
 			Estimate_Presenter::disclosure(),
 			'',
-			$this->company()
+			$this->settings->business_name()
 		);
 
 		return $lines;
-	}
-
-	/**
-	 * Subject of the receipt for a request priced by hand.
-	 *
-	 * @param Lead $lead The lead.
-	 */
-	private function receipt_subject( array $lead ): string {
-		/* translators: 1: business name, 2: lead reference. */
-		return sprintf( __( 'We have your request, %1$s (%2$s)', 'af-estimates' ), $this->company(), $lead['reference'] );
 	}
 
 	/**
@@ -259,7 +444,7 @@ final class Mailer {
 			'',
 			$this->contact_line(),
 			'',
-			$this->company(),
+			$this->settings->business_name(),
 		);
 	}
 
@@ -284,6 +469,18 @@ final class Mailer {
 	}
 
 	/**
+	 * "Reply to this email with your answers, or call …".
+	 */
+	private function answers_line(): string {
+		$phone = $this->settings->phone();
+
+		return '' !== $phone
+			/* translators: %s: phone number. */
+			? sprintf( __( 'Reply to this email with your answers, or call us at %s, and we’ll update the estimate.', 'af-estimates' ), $phone )
+			: __( 'Reply to this email with your answers, and we’ll update the estimate.', 'af-estimates' );
+	}
+
+	/**
 	 * "Questions? Call us at … or reply to this email."
 	 */
 	private function contact_line(): string {
@@ -296,19 +493,12 @@ final class Mailer {
 	}
 
 	/**
-	 * The reply-by time in words, for example "Tuesday 15 December, 12:00 pm".
+	 * The reply-by time in words, for example "Tuesday, December 15, 12:00 pm".
 	 *
 	 * @param string $reason Why the lead is priced by hand.
 	 */
 	private function reply_by_text( string $reason ): string {
-		return (string) wp_date( __( 'l j F, g:i a', 'af-estimates' ), (int) strtotime( Submissions::reply_by( $reason ) ) );
-	}
-
-	/**
-	 * The site name, decoded for plain text.
-	 */
-	private function company(): string {
-		return wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		return (string) wp_date( __( 'l, F j, g:i a', 'af-estimates' ), (int) strtotime( Submissions::reply_by( $reason ) ) );
 	}
 
 	/**
@@ -327,33 +517,76 @@ final class Mailer {
 	 *
 	 * @param string $text Text.
 	 */
-	private function header_text( string $text ): string {
+	private static function header_text( string $text ): string {
 		return trim( (string) preg_replace( '/[\r\n"<>]+/', ' ', $text ) );
 	}
 
 	/**
-	 * Sends one email and logs it on the lead.
+	 * The limiter bucket for one address: a keyed hash, so the table never holds the address itself.
+	 *
+	 * @param string $email Address.
+	 */
+	private static function recipient_bucket( string $email ): string {
+		return 'r_' . substr( hash_hmac( 'sha256', strtolower( trim( $email ) ), wp_salt( 'auth' ) ), 0, 32 );
+	}
+
+	/**
+	 * Sends one email as HTML with a plain-text part, from the business name, and logs it on the lead.
 	 *
 	 * @param int          $lead_id Lead id.
 	 * @param string       $kind    One of the class constants.
 	 * @param string       $to      Recipient.
-	 * @param string       $subject Subject.
-	 * @param list<string> $lines   Body lines.
+	 * @param Message      $message Subject and lines.
 	 * @param list<string> $headers Extra headers.
 	 */
-	private function send( int $lead_id, string $kind, string $to, string $subject, array $lines, array $headers = array() ): bool {
-		$sent = '' !== $to && wp_mail( $to, $subject, implode( "\n", $lines ), $headers );
+	private function send( int $lead_id, string $kind, string $to, array $message, array $headers = array() ): bool {
+		if ( '' === $to ) {
+			$this->log( $lead_id, $kind, $to, false, 'no_address' );
+			return false;
+		}
 
-		$this->events->add(
-			$lead_id,
-			'email',
-			array(
-				'kind' => $kind,
-				'to'   => $to,
-				'sent' => $sent,
-			)
-		);
+		$text      = implode( "\n", $message['lines'] );
+		$business  = $this->settings->business_name();
+		$from_name = static fn(): string => $business;
+		$alt_body  = static function ( \PHPMailer\PHPMailer\PHPMailer $mailer ) use ( $text ): void {
+			$mailer->AltBody = $text; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer's property.
+		};
+
+		add_filter( 'wp_mail_from_name', $from_name );
+		add_action( 'phpmailer_init', $alt_body );
+
+		try {
+			$sent = wp_mail( $to, $message['subject'], self::html( $message['lines'] ), array_merge( array( 'Content-Type: text/html; charset=UTF-8' ), $headers ) );
+		} finally {
+			remove_filter( 'wp_mail_from_name', $from_name );
+			remove_action( 'phpmailer_init', $alt_body );
+		}
+
+		$this->log( $lead_id, $kind, $to, $sent );
 
 		return $sent;
+	}
+
+	/**
+	 * Logs one email on the lead.
+	 *
+	 * @param int    $lead_id Lead id.
+	 * @param string $kind    One of the class constants.
+	 * @param string $to      Recipient.
+	 * @param bool   $sent    Whether the mail server took it.
+	 * @param string $reason  Why it was not sent, when the site held it back.
+	 */
+	private function log( int $lead_id, string $kind, string $to, bool $sent, string $reason = '' ): void {
+		$data = array(
+			'kind' => $kind,
+			'to'   => $to,
+			'sent' => $sent,
+		);
+
+		if ( '' !== $reason ) {
+			$data['reason'] = $reason;
+		}
+
+		$this->events->add( $lead_id, 'email', $data );
 	}
 }

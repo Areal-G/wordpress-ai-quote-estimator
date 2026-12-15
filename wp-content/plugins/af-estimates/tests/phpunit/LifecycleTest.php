@@ -314,7 +314,7 @@ final class LifecycleTest extends Test_Case {
 	public function test_the_purge_prunes_spent_rate_limit_slots(): void {
 		global $wpdb;
 
-		$now = time() - 2 * HOUR_IN_SECONDS;
+		$now = time() - 2 * DAY_IN_SECONDS;
 		( new Rate_Limiter( static fn(): int => $now ) )->consume( 'old', 5 );
 		( new Rate_Limiter() )->consume( 'fresh', 5 );
 

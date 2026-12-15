@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace AlderFinch\Seed;
 
 use AlderFinch\Estimates\Http\Webhook_Dispatcher;
+use AlderFinch\Estimates\Mailer;
 use AlderFinch\Estimates\Plugin;
 use AlderFinch\Estimates\Settings;
 use DateTimeImmutable;
@@ -331,6 +332,11 @@ final class Sample_Leads {
 			throw new RuntimeException( sprintf( 'The plugin did not save a lead for %s.', esc_html( $lead['request']['name'] ) ) );
 		}
 
+		// The plugin sends a new lead's emails from WP-Cron; send them now, while mail is held, so they are logged and
+		// then dated with the lead.
+		wp_unschedule_hook( Mailer::HOOK );
+		$this->plugin->run_email_job( (int) $row['id'] );
+
 		$this->date( (int) $row['id'], $lead );
 
 		return (string) $row['reference'];
@@ -458,6 +464,7 @@ final class Sample_Leads {
 					'reason'        => get_status_header_desc( $http_status ),
 					'duration_ms'   => $duration_ms,
 					'error'         => '',
+					'auth'          => 'signed',
 					'next_retry_at' => null === $next_at ? '' : $this->utc( $next_at ),
 				),
 				$this->utc( $sent_at )

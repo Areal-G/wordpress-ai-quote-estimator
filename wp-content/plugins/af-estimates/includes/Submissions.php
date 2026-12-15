@@ -223,8 +223,7 @@ final class Submissions {
 		);
 
 		$this->webhooks->queue( $lead['id'] );
-		$this->mailer->notify_owner( $lead );
-		$email_sent = $this->mailer->send_visitor_copy( $lead );
+		$email_sent = $this->mailer->queue( $lead );
 
 		return Answer::ok( ( new Estimate_Presenter( $this->book ) )->answer( $lead, $token, $email_sent ) );
 	}
@@ -306,7 +305,8 @@ final class Submissions {
 	}
 
 	/**
-	 * Emails the visitor another copy of their estimate, at most once every 10 minutes.
+	 * Emails the visitor another copy of their estimate while they wait, at most once every 10 minutes (counted from
+	 * the request too, since its own email goes out in the background) and within the address's daily limit.
 	 *
 	 * @param string       $reference Lead reference.
 	 * @param array<mixed> $params    token.
@@ -318,14 +318,23 @@ final class Submissions {
 			return self::not_found();
 		}
 
-		$last_sent = $this->mailer->last_visitor_email_time( $lead['id'] );
+		$last_sent = max( (int) strtotime( $lead['created_at'] . ' UTC' ), $this->mailer->last_visitor_email_time( $lead['id'] ) ?? 0 );
 
-		if ( null !== $last_sent && time() - $last_sent < self::EMAIL_RESEND_SECONDS ) {
+		if ( time() - $last_sent < self::EMAIL_RESEND_SECONDS ) {
 			return Answer::error(
 				'af_rate_limited',
 				__( 'We sent a copy a few minutes ago. Check your spam folder, or ask again in a few minutes.', 'af-estimates' ),
 				429,
 				array( 'retry_after' => $last_sent + self::EMAIL_RESEND_SECONDS - time() )
+			);
+		}
+
+		if ( $this->mailer->recipient_is_full( $lead['email'] ) ) {
+			return Answer::error(
+				'af_rate_limited',
+				__( 'We’ve sent this address all the emails we can for today. Check your spam folder, or call us.', 'af-estimates' ),
+				429,
+				array( 'retry_after' => DAY_IN_SECONDS )
 			);
 		}
 
@@ -391,9 +400,8 @@ final class Submissions {
 		);
 
 		$this->webhooks->queue( $lead['id'] );
-		$this->mailer->notify_owner( $lead );
 
-		return Answer::ok( $this->by_hand_body( $lead['reference'], $reason, $this->mailer->send_visitor_copy( $lead ) ) );
+		return Answer::ok( $this->by_hand_body( $lead['reference'], $reason, $this->mailer->queue( $lead ) ) );
 	}
 
 	/**

@@ -14,7 +14,8 @@ use AlderFinch\Estimates\Data\Schema;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A sliding one-hour window per bucket, counted in one-minute slots of the rate-limit table. Each estimate costs an
+ * A sliding window per bucket (an hour unless the limiter is built with another), counted in one-minute slots of
+ * the rate-limit table. Each estimate costs an
  * API call, so the limits cap both one visitor's requests and the site's total spend.
  *
  * Taking a slot is one atomic increment followed by a count, so parallel requests cannot all pass on the same
@@ -23,8 +24,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Rate_Limiter {
 
-	public const WINDOW = HOUR_IN_SECONDS;
-	public const SLOT   = MINUTE_IN_SECONDS;
+	public const WINDOW     = HOUR_IN_SECONDS;
+	public const MAX_WINDOW = DAY_IN_SECONDS;
+	public const SLOT       = MINUTE_IN_SECONDS;
 
 	/**
 	 * Returns the current time; replaceable in tests.
@@ -34,12 +36,21 @@ final class Rate_Limiter {
 	private \Closure $clock;
 
 	/**
+	 * Window length in seconds.
+	 *
+	 * @var int
+	 */
+	private int $window;
+
+	/**
 	 * Creates a limiter.
 	 *
-	 * @param (\Closure(): int)|null $clock Returns the current Unix time; time() when null.
+	 * @param (\Closure(): int)|null $clock  Returns the current Unix time; time() when null.
+	 * @param int                    $window Window in seconds, from a minute up to MAX_WINDOW.
 	 */
-	public function __construct( ?\Closure $clock = null ) {
-		$this->clock = $clock ?? static fn(): int => time();
+	public function __construct( ?\Closure $clock = null, int $window = self::WINDOW ) {
+		$this->clock  = $clock ?? static fn(): int => time();
+		$this->window = max( self::SLOT, min( self::MAX_WINDOW, $window ) );
 	}
 
 	/**
@@ -47,7 +58,7 @@ final class Rate_Limiter {
 	 * or the seconds until the bucket has room again (and the request is not counted).
 	 *
 	 * @param string $bucket Bucket name, up to 64 characters.
-	 * @param int    $limit  Requests allowed per hour.
+	 * @param int    $limit  Requests allowed per window.
 	 */
 	public function consume( string $bucket, int $limit ): int {
 		global $wpdb;
@@ -70,7 +81,7 @@ final class Rate_Limiter {
 	}
 
 	/**
-	 * Requests counted in the bucket over the last hour.
+	 * Requests counted in the bucket over the window.
 	 *
 	 * @param string $bucket Bucket name.
 	 */
@@ -79,14 +90,14 @@ final class Rate_Limiter {
 	}
 
 	/**
-	 * Deletes slots that have left the window, for every bucket. Run by the daily purge.
+	 * Deletes slots older than the longest window, for every bucket. Run by the daily purge.
 	 */
 	public function prune(): void {
 		global $wpdb;
 
 		$table = Schema::rate_limits_table();
 
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE slot <= %d", $this->current_slot() - $this->slots_per_window() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE slot <= %d", $this->current_slot() - intdiv( self::MAX_WINDOW, self::SLOT ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table.
 	}
 
 	/**
@@ -144,7 +155,7 @@ final class Rate_Limiter {
 			}
 		}
 
-		return self::WINDOW;
+		return $this->window;
 	}
 
 	/**
@@ -158,6 +169,6 @@ final class Rate_Limiter {
 	 * Slots in one window.
 	 */
 	private function slots_per_window(): int {
-		return intdiv( self::WINDOW, self::SLOT );
+		return intdiv( $this->window, self::SLOT );
 	}
 }

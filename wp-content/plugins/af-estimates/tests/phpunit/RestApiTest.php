@@ -13,6 +13,7 @@ use AlderFinch\Estimates\Data\Event_Repository;
 use AlderFinch\Estimates\Data\Lead_Repository;
 use AlderFinch\Estimates\Data\Schema;
 use AlderFinch\Estimates\Http\Webhook_Dispatcher;
+use AlderFinch\Estimates\Mailer;
 use AlderFinch\Estimates\Plugin;
 use AlderFinch\Estimates\Settings;
 use AlderFinch\Estimates\Visitor_Token;
@@ -143,6 +144,11 @@ final class RestApiTest extends Test_Case {
 		$this->assertNotFalse( wp_next_scheduled( Webhook_Dispatcher::HOOK, array( $lead['id'], 1 ) ) );
 		$this->assertCount( 0, $this->webhook_calls, 'The visitor never waits on the webhook.' );
 
+		$this->assertCount( 0, $this->mails, 'The visitor never waits on the mail server either.' );
+		$this->assertNotFalse( wp_next_scheduled( Mailer::HOOK, array( $lead['id'], true ) ) );
+
+		$this->run_email_jobs();
+
 		$this->assertCount( 2, $this->mails );
 		$this->assertSame( get_option( 'admin_email' ), $this->mails[0]['to'] );
 		$this->assertStringContainsString( 'Jordan Reyes', $this->mails[0]['subject'] );
@@ -237,6 +243,7 @@ final class RestApiTest extends Test_Case {
 	}
 
 	public function test_outside_the_service_area_is_saved_but_not_priced(): void {
+		self::set_settings( array( 'service_area' => array( '984' ) ) );
 		$data = self::data( $this->post_json( '/estimates', $this->kitchen_request( array( 'zip' => '10001' ) ) ) );
 
 		$this->assertSame( 'price_by_hand', $data['status'] );
@@ -535,17 +542,18 @@ final class RestApiTest extends Test_Case {
 	}
 
 	public function test_email_resend_is_limited_to_one_per_ten_minutes(): void {
-		global $wpdb;
-
 		$estimate = $this->kitchen_estimate();
 		$route    = '/estimates/' . $estimate['reference'] . '/email';
+		$lead     = ( new Lead_Repository() )->find_by_reference( $estimate['reference'] );
+		$this->assertNotNull( $lead );
+		$this->run_email_jobs();
 
 		$response = $this->post_json( $route, array( 'token' => $estimate['token'] ) );
 		$this->assertSame( 429, $response->get_status() );
 		$this->assertSame( 'af_rate_limited', self::data( $response )['code'] );
 		$this->assertLessThanOrEqual( 600, self::data( $response )['data']['retry_after'] );
 
-		$wpdb->query( $wpdb->prepare( 'UPDATE ' . Schema::events_table() . ' SET created_at = %s', gmdate( 'Y-m-d H:i:s', time() - 11 * MINUTE_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- Test setup.
+		self::backdate_lead( $lead['id'], 11 * MINUTE_IN_SECONDS );
 
 		$response = $this->post_json( $route, array( 'token' => $estimate['token'] ) );
 		$this->assertSame( 200, $response->get_status() );
@@ -568,8 +576,12 @@ final class RestApiTest extends Test_Case {
 	public function test_email_resend_reports_a_failed_send(): void {
 		$this->mail_fails = true;
 		$estimate         = $this->kitchen_estimate();
+		$lead             = ( new Lead_Repository() )->find_by_reference( $estimate['reference'] );
+		$this->assertNotNull( $lead );
 
-		$this->assertFalse( $estimate['email_sent'] );
+		$this->assertTrue( $estimate['email_sent'], 'The copy is on its way; the cron run finds out if it fails.' );
+		$this->run_email_jobs();
+		self::backdate_lead( $lead['id'], 11 * MINUTE_IN_SECONDS );
 
 		$response = $this->post_json( '/estimates/' . $estimate['reference'] . '/email', array( 'token' => $estimate['token'] ) );
 
@@ -581,8 +593,111 @@ final class RestApiTest extends Test_Case {
 		$estimate = $this->kitchen_estimate();
 		$lead     = ( new Lead_Repository() )->find_by_reference( $estimate['reference'] );
 		$this->assertNotNull( $lead );
+		$this->run_email_jobs();
 
 		$this->assertCount( 2, ( new Event_Repository() )->for_lead( $lead['id'], 'email' ) );
+	}
+
+	public function test_emails_are_html_with_a_text_part_from_the_business(): void {
+		add_filter(
+			Settings::BUSINESS_FILTER,
+			static fn(): array => array(
+				'name'  => 'Alder & Finch Renovation',
+				'phone' => '(253) 555-0142',
+				'email' => 'hello@alderfinch.example',
+			)
+		);
+		$this->kitchen_estimate();
+
+		require_once ABSPATH . WPINC . '/PHPMailer/PHPMailer.php';
+		require_once ABSPATH . WPINC . '/PHPMailer/Exception.php';
+
+		$from     = '';
+		$alt_body = '';
+		remove_filter( 'pre_wp_mail', array( $this, 'catch_mail' ), 10 );
+		add_filter(
+			'pre_wp_mail',
+			static function () use ( &$from, &$alt_body ): bool {
+				$from   = (string) apply_filters( 'wp_mail_from_name', 'WordPress' );
+				$mailer = new \PHPMailer\PHPMailer\PHPMailer();
+				do_action_ref_array( 'phpmailer_init', array( &$mailer ) );
+				$alt_body = $mailer->AltBody; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- PHPMailer's property.
+				return true;
+			},
+			10,
+			2
+		);
+		add_filter( 'pre_wp_mail', array( $this, 'catch_mail' ), 11, 2 );
+		$this->run_email_jobs();
+
+		$this->assertSame( 'Alder & Finch Renovation', $from );
+		$this->assertStringContainsString( 'Estimate AF-', $alt_body );
+		$this->assertStringNotContainsString( '<', $alt_body );
+	}
+
+	public function test_the_visitor_copy_lists_the_questions_with_a_reply_line(): void {
+		add_filter(
+			Settings::BUSINESS_FILTER,
+			static fn(): array => array(
+				'name'  => 'Alder & Finch Renovation',
+				'phone' => '(253) 555-0142',
+				'email' => 'hello@alderfinch.example',
+			)
+		);
+		$estimate = $this->kitchen_estimate();
+		$lead     = ( new Lead_Repository() )->find_by_reference( $estimate['reference'] );
+		$this->assertNotNull( $lead );
+
+		$message = Plugin::instance()->mailer()->visitor_message( $lead );
+		$text    = implode( "\n", $message['lines'] );
+		$html    = Mailer::html( $message['lines'] );
+
+		$this->assertSame( 'Your estimate ' . $lead['reference'] . ' from Alder & Finch Renovation', $message['subject'] );
+		$this->assertStringContainsString( '- ' . $estimate['questions'][0]['question'], $text );
+		$this->assertStringContainsString( 'Reply to this email with your answers, or call us at (253) 555-0142', $text );
+		$this->assertStringNotContainsString( 'answers?', $text, 'No resume link: the visitor replies or calls.' );
+		$this->assertStringContainsString( '<ul', $html );
+		$this->assertStringContainsString( '<a href="' . esc_url( home_url( '/about/#visit' ) ) . '"', $html );
+		$this->assertStringContainsString( 'Alder &amp; Finch Renovation', $html );
+
+		$this->run_email_jobs();
+		$visitor = $this->mails[1];
+		$this->assertContains( 'Content-Type: text/html; charset=UTF-8', $visitor['headers'] );
+		$this->assertContains( 'Reply-To: Alder & Finch Renovation <hello@alderfinch.example>', $visitor['headers'] );
+	}
+
+	public function test_the_receipt_gives_the_reply_time_in_us_format(): void {
+		self::set_settings( array( 'service_area' => array( '984' ) ) );
+		$data = self::data( $this->post_json( '/estimates', $this->kitchen_request( array( 'zip' => '10001' ) ) ) );
+		$lead = ( new Lead_Repository() )->find_by_reference( $data['reference'] );
+		$this->assertNotNull( $lead );
+
+		$message = Plugin::instance()->mailer()->visitor_message( $lead );
+
+		$this->assertStringStartsWith( 'We have your request (' . $lead['reference'] . ')', $message['subject'] );
+		$this->assertMatchesRegularExpression( '/by [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}, \d{1,2}:\d{2} [ap]m\./', implode( "\n", $message['lines'] ) );
+	}
+
+	public function test_one_address_gets_at_most_three_visitor_emails_a_day(): void {
+		self::set_settings( array( 'visitor_limit' => 20 ) );
+
+		for ( $i = 0; $i < 4; $i++ ) {
+			$_SERVER['REMOTE_ADDR'] = '198.51.100.' . ( 10 + $i );
+			$estimate               = $this->kitchen_estimate();
+		}
+
+		$this->assertFalse( $estimate['email_sent'] );
+		$this->run_email_jobs();
+
+		$to_visitor = array_filter( $this->mails, static fn( array $mail ): bool => 'jordan@example.com' === $mail['to'] );
+		$this->assertCount( 3, $to_visitor );
+		$this->assertCount( 4, array_filter( $this->mails, static fn( array $mail ): bool => 'jordan@example.com' !== $mail['to'] ), 'The owner still hears about every lead.' );
+
+		$lead = ( new Lead_Repository() )->find_by_reference( $estimate['reference'] );
+		$this->assertNotNull( $lead );
+		self::backdate_lead( $lead['id'], 11 * MINUTE_IN_SECONDS );
+		$response = $this->post_json( '/estimates/' . $estimate['reference'] . '/email', array( 'token' => $estimate['token'] ) );
+		$this->assertSame( 429, $response->get_status() );
 	}
 
 	public function test_the_hourly_lead_cap_refuses_before_anything_is_saved(): void {
