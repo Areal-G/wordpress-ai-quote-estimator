@@ -93,7 +93,7 @@ describe('the estimate result', () => {
 			[...range.querySelectorAll('.af-estimate__tiers span')].map(
 				(span) => span.textContent
 			)
-		).toEqual(['Refresh $18K', 'Remodel', 'Full rebuild $110K']);
+		).toEqual(['Refresh $18k', 'Remodel', 'Full rebuild $110k']);
 		expect(range).toHaveTextContent(
 			'Typical ranges for this kind of job: Refresh $18,000 – $30,000; Remodel $38,000 – $65,000; Full rebuild $65,000 – $110,000.'
 		);
@@ -129,7 +129,7 @@ describe('the estimate result', () => {
 		expect(list.querySelectorAll(':scope > ul > li')).toHaveLength(6);
 		const more = within(list).getByText('Show 6 more lines');
 		expect(more.closest('details').querySelectorAll('li')).toHaveLength(6);
-		expect(list).toHaveTextContent('$1.8–2.6K');
+		expect(list).toHaveTextContent('$1.8k–$2.6k');
 		// Single items show the note instead of a lone "1".
 		const rows = list.querySelectorAll(':scope > ul > li');
 		expect(rows[0]).toHaveTextContent('Whole kitchen, floor protected');
@@ -137,7 +137,7 @@ describe('the estimate result', () => {
 		expect(rows[5]).toHaveTextContent('From your note: move the fridge');
 		expect(
 			list.querySelector('.af-estimate__list-total')
-		).toHaveTextContent('Total, rounded$30.3–42.7K');
+		).toHaveTextContent('Total, rounded$30k–$43k');
 	});
 
 	it('shows the assumptions, exclusions with their prices only when given, and the disclosure', async () => {
@@ -170,6 +170,10 @@ describe('the estimate result', () => {
 		expect(within(visit).getByRole('status')).toHaveTextContent(
 			'We sent a copy to jordan@example.com.'
 		);
+		// A copy is already on its way, so the button offers another one.
+		expect(
+			within(visit).getByRole('button', { name: 'Send it again' })
+		).toBeInTheDocument();
 	});
 });
 
@@ -222,7 +226,26 @@ describe('the follow-up questions', () => {
 		expect(document.querySelector('[data-af-live]')).toHaveTextContent(
 			'Your range is now $29,800 – $40,100.'
 		);
+		expect(
+			screen.getByText(
+				/^Narrowed from \$30,300–\$42,700 with your answers\./
+			)
+		).toBeInTheDocument();
 		expect(readLastEstimate()).toEqual(UPDATED);
+	});
+
+	it('says when the answers left the range as it was', async () => {
+		const { user } = await showKitchen(
+			reply(200, { ...KITCHEN_ESTIMATE, answers: { a: 'b' } })
+		);
+		await user.click(screen.getByRole('radio', { name: 'Inside wall' }));
+		await user.click(
+			screen.getByRole('button', { name: 'Update my range' })
+		);
+
+		expect(
+			await screen.findByText(/^Your answers didn't change the range\./)
+		).toBeInTheDocument();
 	});
 
 	it('asks for an answer before sending none', async () => {
@@ -304,29 +327,78 @@ describe('the follow-up questions', () => {
 		});
 		const groups = within(section).getAllByRole('group');
 		const count = section.querySelector('.af-estimate__step-count');
+		// Hidden on the first question, so it has no accessible name to find it by.
+		const previous = section.querySelector('.af-estimate__back');
+		expect(previous).toHaveTextContent('Previous question');
 
 		expect(groups[0]).toHaveClass('is-current');
 		expect(count).toHaveTextContent('1 of 3');
-
-		await user.click(
-			within(groups[0]).getByRole('radio', { name: 'Outside wall' })
-		);
-		await user.click(within(section).getByRole('button', { name: 'Skip' }));
-		expect(
-			within(groups[0]).getByRole('radio', { name: 'Outside wall' })
-		).not.toBeChecked();
-		expect(groups[1]).toHaveClass('is-current');
-		expect(
-			within(groups[1]).getByRole('radio', { name: 'Yes' })
-		).toHaveFocus();
-		expect(section).not.toHaveClass('is-last-step');
+		expect(previous).not.toBeVisible();
 
 		await user.click(
 			within(section).getByRole('button', { name: 'Next question' })
 		);
+		expect(groups[1]).toHaveClass('is-current');
+		expect(
+			within(groups[1]).getByRole('radio', { name: 'Yes' })
+		).toHaveFocus();
+		expect(previous).toBeVisible();
+		expect(section).not.toHaveClass('is-last-step');
+
+		await user.click(within(section).getByRole('button', { name: 'Skip' }));
 		expect(groups[2]).toHaveClass('is-current');
 		expect(count).toHaveTextContent('3 of 3');
 		expect(section).toHaveClass('is-last-step');
+	});
+
+	it('goes back to an earlier question with its answer still picked', async () => {
+		const { user } = await showKitchen();
+		const section = screen.getByRole('region', {
+			name: 'Tighten the range',
+		});
+		const groups = within(section).getAllByRole('group');
+		const outside = within(groups[0]).getByRole('radio', {
+			name: 'Outside wall',
+		});
+
+		await user.click(outside);
+		await user.click(
+			within(section).getByRole('button', { name: 'Next question' })
+		);
+		await user.click(
+			within(section).getByRole('button', { name: 'Previous question' })
+		);
+
+		expect(groups[0]).toHaveClass('is-current');
+		expect(outside).toBeChecked();
+		expect(outside).toHaveFocus();
+		expect(within(section).getByText('1 of 3 answered')).toBeVisible();
+	});
+
+	it('says so when skipping would clear an answer', async () => {
+		const { user } = await showKitchen();
+		const section = screen.getByRole('region', {
+			name: 'Tighten the range',
+		});
+		const groups = within(section).getAllByRole('group');
+		const outside = within(groups[0]).getByRole('radio', {
+			name: 'Outside wall',
+		});
+
+		await user.click(outside);
+		expect(
+			within(section).queryByRole('button', { name: 'Skip' })
+		).toBeNull();
+		await user.click(
+			within(section).getByRole('button', { name: 'Clear and skip' })
+		);
+
+		expect(outside).not.toBeChecked();
+		expect(within(section).getByText('0 of 3 answered')).toBeVisible();
+		expect(groups[1]).toHaveClass('is-current');
+		expect(
+			within(section).getByRole('button', { name: 'Skip' })
+		).toBeVisible();
 	});
 });
 
@@ -340,7 +412,7 @@ describe('emailing the estimate', () => {
 			})
 		);
 		const button = screen.getByRole('button', {
-			name: 'Email me this estimate',
+			name: 'Send it again',
 		});
 		const status = within(
 			screen.getByRole('region', { name: 'Next: a free site visit' })
@@ -364,13 +436,37 @@ describe('emailing the estimate', () => {
 		expect(button).not.toHaveAttribute('aria-disabled');
 	});
 
+	it('offers the first copy when none was sent, then offers another', async () => {
+		const fetch = stubFetch(
+			reply(200, { ...KITCHEN_ESTIMATE, email_sent: false }),
+			reply(200, EMAIL_SENT)
+		);
+		const user = userEvent.setup();
+		mountFullForm();
+		await fillForm(user);
+		await user.click(
+			screen.getByRole('button', { name: 'Get my price range' })
+		);
+
+		await user.click(
+			await screen.findByRole('button', {
+				name: 'Email me this estimate',
+			})
+		);
+
+		expect(
+			await screen.findByRole('button', { name: 'Send it again' })
+		).toBeInTheDocument();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
 	it('says when the email could not be sent', async () => {
 		const { user } = await showKitchen(
 			() => Promise.reject(new TypeError('offline')),
 			reply(500, null)
 		);
 		const button = screen.getByRole('button', {
-			name: 'Email me this estimate',
+			name: 'Send it again',
 		});
 		const status = within(
 			screen.getByRole('region', { name: 'Next: a free site visit' })

@@ -9,7 +9,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { el } from '../lib/dom';
 import { formatPercent, formatQuantity } from '../lib/format';
 import { tierBarLayout } from '../lib/tier-bar';
-import { answeredMessage } from './states';
+import { isBusy, questionsCard, setBusy } from './questions';
 
 /** Lines shown before "Show more lines" on small screens. */
 const PHONE_VISIBLE_LINES = 6;
@@ -18,7 +18,8 @@ let instance = 0;
 
 /**
  * @typedef {Object} StatusMessage
- * @property {string} message Text for the status line.
+ * @property {string}  message Text for the status line.
+ * @property {boolean} [sent]  Set when an email copy went out.
  */
 
 /**
@@ -30,6 +31,8 @@ let instance = 0;
  * @property {(answers: Object<string, string>) => Promise<StatusMessage|undefined>} onUpdate     Re-prices with the answers;
  *                                                                                                resolves with a message when the range could not be updated.
  * @property {() => Promise<StatusMessage>}                                          onEmail      Sends another copy.
+ * @property {Object|null}                                                           [previous]   The estimate before the visitor's answers,
+ *                                                                                                when this one is the update.
  */
 
 /**
@@ -87,16 +90,6 @@ function sectionHeading(level, text, extra = {}) {
 	return el(`h${Math.min(level, 6)}`, { text, ...extra });
 }
 
-function setBusy(button, busy) {
-	if (busy) {
-		button.setAttribute('aria-disabled', 'true');
-	} else {
-		button.removeAttribute('aria-disabled');
-	}
-}
-
-const isBusy = (button) => 'true' === button.getAttribute('aria-disabled');
-
 function infoIcon() {
 	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 	svg.setAttribute('width', '16');
@@ -109,13 +102,13 @@ function infoIcon() {
 	return svg;
 }
 
-function rangeCard(estimate, { money, headingLevel }, ids) {
+function rangeCard(estimate, { money, headingLevel, previous = null }, ids) {
 	const layout = tierBarLayout(estimate.low, estimate.high, estimate.tiers);
 	const tiers = Array.isArray(estimate.tiers) ? estimate.tiers : [];
 	const tierLabel = (tier, index) => {
 		if (0 === index) {
 			return sprintf(
-				/* translators: 1: tier name, such as Refresh. 2: its low end, such as $18K. */
+				/* translators: 1: tier name, such as Refresh. 2: its low end, such as $18k. */
 				__('%1$s %2$s', 'af-estimates'),
 				tier.label,
 				money.compact(layout.min)
@@ -123,7 +116,7 @@ function rangeCard(estimate, { money, headingLevel }, ids) {
 		}
 		if (tiers.length - 1 === index) {
 			return sprintf(
-				/* translators: 1: tier name, such as Full rebuild. 2: its high end, such as $110K. */
+				/* translators: 1: tier name, such as Full rebuild. 2: its high end, such as $110k. */
 				__('%1$s %2$s', 'af-estimates'),
 				tier.label,
 				money.compact(layout.max)
@@ -178,7 +171,9 @@ function rangeCard(estimate, { money, headingLevel }, ids) {
 	return el(
 		'section',
 		{
-			className: 'af-estimate__range',
+			className: previous
+				? 'af-estimate__range is-updated'
+				: 'af-estimate__range',
 			'aria-labelledby': ids.range,
 			tabindex: '-1',
 		},
@@ -215,17 +210,45 @@ function rangeCard(estimate, { money, headingLevel }, ids) {
 		bar,
 		el('p', {
 			className: 'af-estimate__range-note',
-			text: hasQuestions
-				? __(
-						'Answer these to narrow the range. The fixed price comes after your site visit.',
-						'af-estimates'
-					)
-				: __(
-						'The fixed price comes after your site visit.',
-						'af-estimates'
-					),
+			text: rangeNote(estimate, { money, previous, hasQuestions }),
 		})
 	);
+}
+
+/**
+ * The line under the price: what the answers changed, or what comes next.
+ *
+ * @param {Object}                                  estimate             An `estimate` answer.
+ * @param {Object}                                  options
+ * @param {import('../lib/format').MoneyFormatters} options.money        Money formatters.
+ * @param {Object|null}                             options.previous     The estimate before the visitor's answers, if any.
+ * @param {boolean}                                 options.hasQuestions Whether questions are still open.
+ * @return {string} Note.
+ */
+function rangeNote(estimate, { money, previous, hasQuestions }) {
+	if (previous) {
+		const changed =
+			previous.low !== estimate.low || previous.high !== estimate.high;
+		return changed
+			? sprintf(
+					/* translators: %s: the price range before the visitor's answers. */
+					__(
+						'Narrowed from %s with your answers. The fixed price comes after your site visit.',
+						'af-estimates'
+					),
+					money.inlineRange(previous.low, previous.high)
+				)
+			: __(
+					"Your answers didn't change the range. The fixed price comes after your site visit.",
+					'af-estimates'
+				);
+	}
+	return hasQuestions
+		? __(
+				'Answer these to narrow the range. The fixed price comes after your site visit.',
+				'af-estimates'
+			)
+		: __('The fixed price comes after your site visit.', 'af-estimates');
 }
 
 function linesCard(estimate, { money, locale, headingLevel }, ids) {
@@ -420,190 +443,6 @@ function linesCard(estimate, { money, locale, headingLevel }, ids) {
 	);
 }
 
-function questionsCard(estimate, { headingLevel, onUpdate }, ids) {
-	const questions = estimate.questions.filter(
-		(question) =>
-			Array.isArray(question.options) && question.options.length > 0
-	);
-	if (0 === questions.length) {
-		return null;
-	}
-
-	const previous = estimate.answers ?? {};
-	const total = questions.length;
-	const fieldsets = questions.map((question, index) => {
-		const name = `${ids.prefix}-q${index}`;
-		const whyId = `${name}-why`;
-		return el(
-			'fieldset',
-			{
-				className: 'af-estimate__question',
-				'aria-describedby': question.why ? whyId : null,
-			},
-			el('legend', { text: question.question }),
-			el(
-				'div',
-				{ className: 'af-estimate__chips' },
-				question.options.map((option) =>
-					el(
-						'label',
-						{ className: 'af-estimate__chip' },
-						el('input', {
-							type: 'radio',
-							name,
-							value: option,
-							checked: previous[question.question] === option,
-						}),
-						el('span', { text: option })
-					)
-				)
-			),
-			question.why &&
-				el('p', {
-					className: 'af-estimate__hint',
-					id: whyId,
-					text: question.why,
-				})
-		);
-	});
-
-	const chosen = () =>
-		Object.fromEntries(
-			questions
-				.map((question, index) => [
-					question.question,
-					fieldsets[index].querySelector('input:checked')?.value,
-				])
-				.filter(([, value]) => value)
-		);
-
-	const answered = el('p', {
-		className: 'af-estimate__hint',
-		role: 'status',
-		text: answeredMessage(Object.keys(chosen()).length, total),
-	});
-	const status = el('p', { className: 'af-estimate__hint', role: 'status' });
-	const stepCount = el('span', { className: 'af-estimate__step-count' });
-
-	const update = el('button', {
-		type: 'button',
-		className:
-			'af-estimate__button af-estimate__button--secondary af-estimate__update',
-		text: __('Update my range', 'af-estimates'),
-	});
-
-	const section = el(
-		'section',
-		{
-			className: 'af-estimate__card af-estimate__questions',
-			'aria-labelledby': ids.questions,
-		},
-		el(
-			'div',
-			{ className: 'af-estimate__card-head' },
-			sectionHeading(
-				headingLevel + 1,
-				__('Tighten the range', 'af-estimates'),
-				{
-					id: ids.questions,
-					className: 'af-estimate__card-title',
-				}
-			),
-			stepCount
-		),
-		el('p', {
-			className: 'af-estimate__hint',
-			text: __(
-				"Answer any you know. Skip the rest; we'll ask at the visit.",
-				'af-estimates'
-			),
-		}),
-		fieldsets
-	);
-
-	// Small screens show one question at a time; CSS hides the others there.
-	let step = 0;
-	const goTo = (next, moveFocus) => {
-		step = Math.min(next, total - 1);
-		fieldsets.forEach((fieldset, index) =>
-			fieldset.classList.toggle('is-current', index === step)
-		);
-		section.classList.toggle('is-last-step', step === total - 1);
-		stepCount.textContent = sprintf(
-			/* translators: 1: number of the question shown, 2: questions asked. */
-			__('%1$s of %2$s', 'af-estimates'),
-			step + 1,
-			total
-		);
-		if (moveFocus) {
-			(
-				fieldsets[step].querySelector('input:checked') ??
-				fieldsets[step].querySelector('input')
-			).focus();
-		}
-	};
-	const stepper = el(
-		'div',
-		{ className: 'af-estimate__stepper' },
-		el('button', {
-			type: 'button',
-			className: 'af-estimate__button af-estimate__button--secondary',
-			text: __('Skip', 'af-estimates'),
-			onClick: () => {
-				fieldsets[step].querySelectorAll('input').forEach((input) => {
-					input.checked = false;
-				});
-				answered.textContent = answeredMessage(
-					Object.keys(chosen()).length,
-					total
-				);
-				goTo(step + 1, true);
-			},
-		}),
-		el('button', {
-			type: 'button',
-			className: 'af-estimate__button af-estimate__button--secondary',
-			text: __('Next question', 'af-estimates'),
-			onClick: () => goTo(step + 1, true),
-		})
-	);
-	goTo(0, false);
-
-	section.addEventListener('change', () => {
-		answered.textContent = answeredMessage(
-			Object.keys(chosen()).length,
-			total
-		);
-		status.textContent = '';
-	});
-
-	update.addEventListener('click', async () => {
-		if (isBusy(update)) {
-			return;
-		}
-		const answers = chosen();
-		if (0 === Object.keys(answers).length) {
-			status.textContent = __(
-				'Choose an answer to at least one question first.',
-				'af-estimates'
-			);
-			return;
-		}
-		setBusy(update, true);
-		status.textContent = __('Updating your range…', 'af-estimates');
-		const outcome = await onUpdate(answers);
-		setBusy(update, false);
-		status.textContent = outcome?.message ?? '';
-	});
-
-	section.append(
-		stepper,
-		el('div', { className: 'af-estimate__actions' }, update, answered),
-		status
-	);
-	return section;
-}
-
 function visitCard(estimate, { headingLevel, bookingUrl, onEmail }, ids) {
 	const status = el('p', {
 		className: 'af-estimate__hint',
@@ -620,8 +459,14 @@ function visitCard(estimate, { headingLevel, bookingUrl, onEmail }, ids) {
 		type: 'button',
 		className:
 			'af-estimate__button af-estimate__button--secondary af-estimate__button--block',
-		text: __('Email me this estimate', 'af-estimates'),
 	});
+	// Once a copy is on its way, the button offers another one.
+	const labelEmail = (sent) => {
+		email.textContent = sent
+			? __('Send it again', 'af-estimates')
+			: __('Email me this estimate', 'af-estimates');
+	};
+	labelEmail(Boolean(estimate.email_sent));
 	email.addEventListener('click', async () => {
 		if (isBusy(email)) {
 			return;
@@ -631,6 +476,9 @@ function visitCard(estimate, { headingLevel, bookingUrl, onEmail }, ids) {
 		const outcome = await onEmail();
 		setBusy(email, false);
 		status.textContent = outcome.message;
+		if (outcome.sent) {
+			labelEmail(true);
+		}
 	});
 
 	return el(
@@ -747,7 +595,10 @@ export function renderEstimate(estimate, context) {
 			range,
 			linesCard(estimate, context, ids),
 			Array.isArray(estimate.questions) &&
-				questionsCard(estimate, context, ids)
+				questionsCard(estimate, context, {
+					prefix,
+					section: ids.questions,
+				})
 		),
 		el(
 			'div',
