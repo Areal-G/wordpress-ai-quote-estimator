@@ -1,15 +1,23 @@
 /**
- * Runs once before the browser tests: checks that the stack is up and puts the stand-in server back to normal,
- * so a run never starts with an outage left over from an earlier one.
+ * Runs once before the browser tests: checks that the stack is up, puts the
+ * stand-in server back to normal, so a run never starts with an outage left
+ * over from an earlier one, and pauses the stack's cron runner.
+ *
+ * The function it returns runs after the last test (Playwright's global
+ * teardown): it removes the leads, privacy requests and emails the tests made,
+ * so the admin holds only the seeded leads again, and restarts the cron runner.
  */
 import { request } from '@playwright/test';
 
-const STAND_IN_URL = process.env.AF_STAND_IN_URL || 'http://localhost:8641';
+import { markSite, pauseCron, restoreSite } from './support/cleanup';
+import { STAND_IN_URL } from './support/stand-in';
+
 const START_HINT =
-	'Start the stack first: docker compose up -d --wait && docker compose run --rm cli';
+	'Start the stack first: docker compose up -d --wait && docker compose run --rm cli (or npm run reset)';
 
 /**
  * @param {import('@playwright/test').FullConfig} config
+ * @return {Promise<() => Promise<void>>} The global teardown.
  */
 export default async function globalSetup(config) {
 	const { baseURL } = config.projects[0].use;
@@ -37,4 +45,8 @@ export default async function globalSetup(config) {
 	} finally {
 		await api.dispose();
 	}
+
+	await pauseCron();
+	const mark = await markSite();
+	return () => restoreSite(mark);
 }
