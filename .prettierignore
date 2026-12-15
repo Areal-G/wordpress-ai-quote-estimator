@@ -6,6 +6,7 @@ composer.lock
 *.php
 test-results
 playwright-report
+coverage
 # Stylelint formats styles (WordPress config); Prettier would undo its blank lines
 *.scss
 *.css

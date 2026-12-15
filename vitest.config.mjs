@@ -25,6 +25,21 @@ export default defineConfig({
 		setupFiles: ['./tests/unit/setup.mjs'],
 		restoreMocks: true,
 		unstubGlobals: true,
+		// npm run test:coverage fails when coverage drops under these, the
+		// levels the suite met when the gate was added, rounded down.
+		coverage: {
+			provider: 'v8',
+			include: ['wp-content/**/src/**/*.{js,jsx}'],
+			exclude: ['**/*.test.{js,jsx}', '**/test/**'],
+			reporter: ['text-summary', 'html'],
+			reportsDirectory: 'coverage',
+			thresholds: {
+				statements: 94,
+				branches: 88,
+				functions: 91,
+				lines: 94,
+			},
+		},
 		// The editor packages ship ES modules that import CSS and JSON, which Node cannot load directly.
 		server: {
 			deps: {
