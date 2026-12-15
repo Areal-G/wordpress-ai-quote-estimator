@@ -149,13 +149,7 @@ $af_privacy_url  = (string) ( $af_config['privacy_url'] ?? '' );
 $af_home_built = Labels::home_built();
 $af_start      = Labels::start();
 $af_finishes   = Labels::finish();
-$af_hints      = method_exists( Labels::class, 'finish_hints' ) // @phpstan-ignore function.impossibleType
-	? Labels::finish_hints()
-	: array(
-		'budget'  => __( 'Stock cabinets, laminate', 'af-estimates' ),
-		'mid'     => __( 'Semi-custom, quartz', 'af-estimates' ),
-		'premium' => __( 'Custom, stone, built-ins', 'af-estimates' ),
-	);
+$af_hints      = Labels::finish_hints();
 
 $af_client_config = array(
 	'restUrl'        => esc_url_raw( (string) ( $af_config['rest_url'] ?? '' ) ),
@@ -174,8 +168,9 @@ $af_client_config = array(
 );
 
 // Only signed-in users get a nonce: a page cache must never hand a visitor someone's expired one.
-if ( '' !== (string) ( $af_config['nonce'] ?? '' ) ) {
-	$af_client_config['nonce'] = (string) $af_config['nonce'];
+$af_nonce = (string) ( $af_config['nonce'] ?? '' );
+if ( '' !== $af_nonce ) {
+	$af_client_config['nonce'] = $af_nonce;
 }
 
 $af_wrapper = get_block_wrapper_attributes(
