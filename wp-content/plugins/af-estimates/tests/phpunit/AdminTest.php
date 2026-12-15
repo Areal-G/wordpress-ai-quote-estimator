@@ -399,6 +399,24 @@ final class AdminTest extends Test_Case {
 		}
 	}
 
+	public function test_a_posted_search_keeps_apostrophes_and_spaces(): void {
+		$this->log_in();
+		$this->post(
+			Leads_Page::BULK_NONCE,
+			array(
+				's'      => "Grace O'Neil",
+				'action' => '-1',
+			)
+		);
+
+		$location = $this->run_handler( array( new Leads_Page( Plugin::instance() ), 'load' ) );
+		$query    = array();
+
+		parse_str( (string) wp_parse_url( wp_sanitize_redirect( $location ), PHP_URL_QUERY ), $query );
+
+		$this->assertSame( "Grace O'Neil", $query['s'] ?? null, 'The redirect does not strip the apostrophe.' );
+	}
+
 	public function test_a_posted_search_or_filter_comes_back_as_a_list_address(): void {
 		$this->log_in();
 		$this->post(
