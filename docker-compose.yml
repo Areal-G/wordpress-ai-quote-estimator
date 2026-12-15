@@ -2,13 +2,15 @@ name: alder-finch
 
 # The local stack: WordPress on http://localhost:8640, a stand-in for the Claude API and the n8n lead intake on
 # :8641, and Mailpit (the site's outgoing email) on :8642. Nothing here is a real secret, and nothing calls a
-# paid service.
+# paid service. Images are pinned to a version and digest, so every run gets the same WordPress, PHP and database.
 #
 #   docker compose up -d --wait
 #   docker compose run --rm cli                             # install WordPress, then the pages, settings and leads
 #   docker compose run --rm -T cli wp option get siteurl    # any other WP-CLI command
 
 x-webhook-secret: &webhook-secret alder-finch-local-webhook-secret
+
+x-wp-cli-image: &wp-cli-image wordpress:cli-3.0.1-php8.3@sha256:ce858a4116effc45127173590cca21f7440fb9ec226e42f7e4056da25a64d4f2
 
 x-wordpress-env: &wordpress-env
     WORDPRESS_DB_HOST: db
@@ -33,7 +35,7 @@ x-wordpress-volumes: &wordpress-volumes
 
 services:
     db:
-        image: mariadb:11.4
+        image: mariadb:11.4.14@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
         environment:
             MARIADB_DATABASE: wordpress
             MARIADB_USER: wordpress
@@ -48,7 +50,7 @@ services:
             retries: 20
 
     wordpress:
-        image: wordpress:php8.3-apache
+        image: wordpress:7.2.0-php8.3-apache@sha256:4970ecc8fd82e1372e52efe925e438ab9dbe53059778a1607954802c07cf4b5b
         depends_on:
             db:
                 condition: service_healthy
@@ -77,7 +79,7 @@ services:
 
     # The site's system cron: due scheduled events (such as webhook retries) every 30 seconds.
     cron:
-        image: wordpress:cli-php8.3
+        image: *wp-cli-image
         # The same user as Apache in the wordpress image, so files it writes stay writable by the site.
         user: '33:33'
         depends_on:
@@ -93,7 +95,7 @@ services:
               target: /usr/local/bin/alder-finch-cron.sh
 
     stub-ai:
-        image: node:24-alpine
+        image: node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
         user: node
         command: ['node', '/app/server.mjs']
         environment:
@@ -120,7 +122,7 @@ services:
             retries: 20
 
     mailpit:
-        image: axllent/mailpit:v1.35
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
         ports:
             - '127.0.0.1:${MAIL_PORT:-8642}:8025'
         healthcheck:
@@ -132,7 +134,7 @@ services:
     # WP-CLI. `docker compose run --rm cli` installs WordPress (if needed) and seeds it, and is safe to run
     # again; `docker compose run --rm -T cli wp …` runs any other command.
     cli:
-        image: wordpress:cli-php8.3
+        image: *wp-cli-image
         profiles: ['setup']
         user: '33:33'
         depends_on:
