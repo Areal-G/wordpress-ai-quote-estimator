@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "af-estimates/estimate-request",
+  "version": "1.0.0",
+  "title": "Estimate request",
+  "category": "widgets",
+  "icon": "media-text",
+  "description": "A visitor describes a job and gets a price range from your price book.",
+  "keywords": [
+    "estimate",
+    "quote",
+    "price",
+    "form"
+  ],
+  "textdomain": "af-estimates",
+  "attributes": {
+    "variant": {
+      "type": "string",
+      "enum": [
+        "full",
+        "compact"
+      ],
+      "default": "full"
+    },
+    "heading": {
+      "type": "string",
+      "default": ""
+    },
+    "headingLevel": {
+      "type": "integer",
+      "enum": [
+        1,
+        2,
+        3
+      ],
+      "default": 1
+    },
+    "showAside": {
+      "type": "boolean",
+      "default": true
+    },
+    "estimatePageUrl": {
+      "type": "string",
+      "default": ""
+    },
+    "projectTypes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "selectedType": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "supports": {
+    "html": false,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "anchor": true
+  },
+  "example": {
+    "attributes": {
+      "variant": "compact",
+      "estimatePageUrl": "/get-an-estimate/",
+      "selectedType": "kitchen"
+    }
+  },
+  "editorScript": "file:./index.js",
+  "editorStyle": "file:./index.css",
+  "style": "file:./style-index.css",
+  "render": "file:./render.php"
+}

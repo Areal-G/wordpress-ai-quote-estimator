@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "alder-finch/trust-strip",
+  "version": "1.0.0",
+  "title": "Trust strip",
+  "category": "alder-finch",
+  "icon": "awards",
+  "description": "A row of short promises, each with an icon: fixed price, warranty, license.",
+  "keywords": [
+    "promise",
+    "warranty",
+    "license"
+  ],
+  "textdomain": "alder-finch",
+  "attributes": {
+    "items": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "supports": {
+    "html": false,
+    "align": [
+      "wide",
+      "full"
+    ],
+    "spacing": {
+      "margin": true,
+      "padding": true
+    }
+  },
+  "editorScript": "file:./index.js",
+  "style": "file:./style-index.css",
+  "render": "file:./render.php"
+}
