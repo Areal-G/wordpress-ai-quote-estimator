@@ -105,6 +105,25 @@ test('the chosen chip stands out in a Windows contrast theme', async ({
 	expect(await background('Kitchen')).not.toBe(await background('Bathroom'));
 });
 
+test('the focus ring follows the site focus color', async ({
+	page,
+	estimatePage,
+}) => {
+	await estimatePage.goto();
+	await page.addStyleTag({
+		content: ':root { --af-focus-color: rgb(1, 2, 3); }',
+	});
+	await estimatePage.description.focus();
+	await page.keyboard.press('Shift+Tab');
+
+	const outline = (locator) =>
+		locator.evaluate((node) => window.getComputedStyle(node).outlineColor);
+	const chip = estimatePage.projectTypes
+		.locator('label')
+		.filter({ has: page.locator(':focus-visible') });
+	expect(await outline(chip)).toBe('rgb(1, 2, 3)');
+});
+
 test('the phone stepper goes back without losing an answer', async ({
 	page,
 	estimatePage,

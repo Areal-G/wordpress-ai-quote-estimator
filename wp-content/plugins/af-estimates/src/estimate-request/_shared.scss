@@ -6,6 +6,9 @@
 	@return var(--wp--preset--color--#{$slug});
 }
 
+// The site's one focus color, set by the theme for light and dark surfaces.
+$focus-color: var(--af-focus-color, #{color(brass-ink)});
+
 // A shade between two presets: `blend(muted, 70%, surface)`.
 @function blend($slug, $amount, $other) {
 	@return color-mix(in srgb, #{color($slug)} $amount, #{color($other)});
