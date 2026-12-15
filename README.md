@@ -8,11 +8,11 @@ signed webhook that can feed an [n8n lead qualifier](https://github.com/Areal-G/
 
 ![The estimate result: a guide price of $30,300 to $42,700 for a galley kitchen, the next step and the start of the line items](docs/img/estimate-hero.webp)
 
-**Live demo:**
-[open it in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/Areal-G/wordpress-ai-quote-estimator/main/playground/blueprint.json).
+**Live demo:** [alder-finch.arealjagema.com](https://alder-finch.arealjagema.com), or
+[open it straight in WordPress Playground](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/Areal-G/wordpress-ai-quote-estimator/main/playground/blueprint.json).
 It runs in your browser with no install and no API key: the plugin's request to Claude is answered from recorded
 responses. Describe a kitchen or a bathroom on **Get an estimate**, or open **Estimates** in the admin (you are signed
-in).
+in). [alder-finch.arealjagema.com/leads](https://alder-finch.arealjagema.com/leads) opens straight on the leads.
 
 ## Contents
 
@@ -286,6 +286,7 @@ docker/
   stub-ai/                     The stand-in for the Messages API and the n8n intake (Node, no dependencies)
   wordpress/                   mu-plugins, cron runner, static cache headers
   php/                         The PHP tools container behind bin/composer
+demo/                          The live demo page on Netlify, which opens the Playground site
 playground/                    Blueprints for the live demo and a local boot check
 tests/
   e2e/                         Playwright specs and page objects

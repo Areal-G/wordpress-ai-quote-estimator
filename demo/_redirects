@@ -1,0 +1,6 @@
+# The demo's theme, plugin and seed downloads: GitHub sends no CORS headers, so the browser fetches the
+# repository through this site. Only this one repository is passed through.
+/repo/*  https://github.com/Areal-G/wordpress-ai-quote-estimator/:splat  200
+
+# The Leads screen's address: the same page, which reads the path and opens the admin.
+/leads  /index.html  200

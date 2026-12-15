@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Alder &amp; Finch Renovation, a WordPress demo</title>
+		<meta
+			name="description"
+			content="A WordPress block theme and estimate plugin for a renovation company. Describe a job and get a price range built from the company's own price book."
+		/>
+		<link rel="icon" href="/icon.png" type="image/png" />
+		<meta property="og:type" content="website" />
+		<meta
+			property="og:title"
+			content="Alder &amp; Finch Renovation, a WordPress demo"
+		/>
+		<meta
+			property="og:description"
+			content="Describe a renovation job and get a price range built from the company's own price book. WordPress block theme and plugin."
+		/>
+		<meta
+			property="og:image"
+			content="https://alder-finch.arealjagema.com/share.jpg"
+		/>
+		<meta name="twitter:card" content="summary_large_image" />
+		<style>
+			:root {
+				color-scheme: light;
+				--ink: #172026;
+				--muted: #5a646b;
+				--base: #f7f5f0;
+				--spruce: #1f4a55;
+				--line: #e3ded4;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				height: 100%;
+				margin: 0;
+			}
+
+			body {
+				display: flex;
+				flex-direction: column;
+				background: var(--base);
+				color: var(--ink);
+				font:
+					14px/1.4 system-ui,
+					-apple-system,
+					'Segoe UI',
+					sans-serif;
+			}
+
+			.bar {
+				display: flex;
+				justify-content: center;
+				padding: 6px 16px;
+				border-bottom: 1px solid var(--line);
+			}
+
+			.views {
+				display: inline-flex;
+				padding: 2px;
+				border: 1px solid var(--line);
+				border-radius: 999px;
+				background: #fff;
+			}
+
+			.views button {
+				padding: 4px 14px;
+				border: 0;
+				border-radius: 999px;
+				background: none;
+				color: var(--ink);
+				font: inherit;
+				font-weight: 600;
+				cursor: pointer;
+			}
+
+			.views button[aria-pressed='true'] {
+				background: var(--spruce);
+				color: #fff;
+			}
+
+			.views button:disabled {
+				cursor: progress;
+				opacity: 0.6;
+			}
+
+			.views button:focus-visible {
+				outline: 2px solid var(--spruce);
+				outline-offset: 2px;
+			}
+
+			.stage {
+				position: relative;
+				flex: 1;
+			}
+
+			.stage iframe {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				border: 0;
+			}
+
+			.notice {
+				position: absolute;
+				inset: 0;
+				display: grid;
+				place-content: center;
+				gap: 8px;
+				padding: 16px;
+				text-align: center;
+				color: var(--muted);
+			}
+
+			.notice strong {
+				color: var(--ink);
+				font-size: 18px;
+			}
+
+			.notice.failed {
+				z-index: 1;
+				background: var(--base);
+			}
+
+			.notice[hidden] {
+				display: none;
+			}
+		</style>
+	</head>
+	<body>
+		<header class="bar">
+			<nav aria-label="Demo">
+				<span class="views" role="group" aria-label="Show">
+					<button
+						type="button"
+						data-path="/"
+						aria-pressed="true"
+						disabled
+					>
+						Website
+					</button>
+					<button
+						type="button"
+						data-path="/wp-admin/admin.php?page=af-estimates"
+						aria-pressed="false"
+						disabled
+					>
+						Leads
+					</button>
+				</span>
+			</nav>
+		</header>
+		<main class="stage">
+			<div class="notice" id="notice" role="status">
+				<strong>Starting WordPress…</strong>
+				<span>The first load takes about 20 seconds.</span>
+			</div>
+			<iframe
+				id="site"
+				title="Alder &amp; Finch Renovation demo site"
+				allow="clipboard-read; clipboard-write"
+			></iframe>
+		</main>
+		<script type="module">
+			import { startPlaygroundWeb } from 'https://playground.wordpress.net/client/index.js';
+
+			const REPO =
+				'https://github.com/Areal-G/wordpress-ai-quote-estimator';
+			const BLUEPRINT =
+				'https://raw.githubusercontent.com/Areal-G/wordpress-ai-quote-estimator/main/playground/blueprint.json';
+			const buttons = [...document.querySelectorAll('.views button')];
+			const notice = document.getElementById('notice');
+
+			/**
+			 * Marks the button for the screen the site is on.
+			 *
+			 * @param {string} url The site's current URL or path.
+			 */
+			function markView(url) {
+				const inAdmin = new URL(url, location.href).pathname.includes(
+					'/wp-admin/'
+				);
+				buttons.forEach((button, index) => {
+					button.setAttribute(
+						'aria-pressed',
+						String(inAdmin === (index === 1))
+					);
+				});
+			}
+
+			try {
+				const blueprint = await fetch(BLUEPRINT).then((response) => {
+					if (!response.ok) {
+						throw new Error(`Blueprint: HTTP ${response.status}`);
+					}
+					return response.json();
+				});
+				// /leads opens on the Leads screen, so the admin side has its own address.
+				if (location.pathname.replace(/\/+$/, '') === '/leads') {
+					blueprint.landingPage = buttons[1].dataset.path;
+				}
+				markView(blueprint.landingPage ?? '/');
+				// GitHub sends no CORS headers, so the repo downloads go through this site (see _redirects).
+				for (const step of blueprint.steps) {
+					const source =
+						step.themeData ?? step.pluginData ?? step.filesTree;
+					if (source?.url === REPO) {
+						source.url = `${location.origin}/repo`;
+					}
+				}
+				const client = await startPlaygroundWeb({
+					iframe: document.getElementById('site'),
+					remoteUrl: 'https://playground.wordpress.net/remote.html',
+					blueprint,
+				});
+				await client.isReady();
+				notice.hidden = true;
+				client.onNavigation(markView);
+				for (const [index, button] of buttons.entries()) {
+					button.disabled = false;
+					button.addEventListener('click', () => {
+						markView(button.dataset.path);
+						client.goTo(button.dataset.path);
+						history.replaceState(
+							null,
+							'',
+							index === 1 ? '/leads' : '/'
+						);
+					});
+				}
+			} catch (error) {
+				console.error(error);
+				notice.hidden = false;
+				notice.classList.add('failed');
+				notice.innerHTML =
+					'<strong>The demo could not start.</strong><span>Reload the page to try again.</span>';
+			}
+		</script>
+	</body>
+</html>
