@@ -156,11 +156,10 @@ final class Submissions {
 			return $this->save_for_pricing_by_hand( $request, $visitor_hash, 'outside_area', null );
 		}
 
-		if ( $this->limiter->retry_after( self::SITE_BUCKET, $this->settings->site_limit() ) > 0 ) {
+		// The slot is taken before the call, so parallel requests cannot all spend under the same count.
+		if ( $this->limiter->consume( self::SITE_BUCKET, $this->settings->site_limit() ) > 0 ) {
 			return $this->save_for_pricing_by_hand( $request, $visitor_hash, 'site_limit', null );
 		}
-
-		$this->limiter->record( self::SITE_BUCKET );
 
 		$result = $this->estimator->estimate( $this->model_request( $request ) );
 		$output = $result->checked();
@@ -244,7 +243,7 @@ final class Submissions {
 			return $limited;
 		}
 
-		$retry_after = $this->limiter->retry_after( self::SITE_BUCKET, $this->settings->site_limit() );
+		$retry_after = $this->limiter->consume( self::SITE_BUCKET, $this->settings->site_limit() );
 
 		if ( $retry_after > 0 ) {
 			return Answer::error(
@@ -257,8 +256,6 @@ final class Submissions {
 				)
 			);
 		}
-
-		$this->limiter->record( self::SITE_BUCKET );
 
 		$answers = array_merge( array_map( 'strval', Lead_Repository::decode( $lead['answers'] ) ), $answers );
 		$result  = $this->estimator->estimate( $this->model_request( $this->request_from_lead( $lead ) ), $answers );
@@ -432,9 +429,8 @@ final class Submissions {
 	 * @param string $visitor_hash Hashed visitor address.
 	 */
 	private function visitor_limit( string $visitor_hash ): ?Answer {
-		$bucket      = Rate_Limiter::visitor_bucket( $visitor_hash );
 		$limit       = $this->settings->visitor_limit();
-		$retry_after = $this->limiter->retry_after( $bucket, $limit );
+		$retry_after = $this->limiter->consume( Rate_Limiter::visitor_bucket( $visitor_hash ), $limit );
 
 		if ( $retry_after > 0 ) {
 			return Answer::error(
@@ -448,8 +444,6 @@ final class Submissions {
 				)
 			);
 		}
-
-		$this->limiter->record( $bucket );
 
 		return null;
 	}

@@ -77,23 +77,23 @@ final class LifecycleTest extends Test_Case {
 				return $query;
 			}
 		);
-		( new Rate_Limiter() )->record( 'site' );
+		( new Rate_Limiter() )->consume( 'site', 10 );
 		set_transient( 'af_estimates_notices_1', array( 'x' ) );
 		set_transient( 'other_plugin_value', 'kept' );
 
 		Installer::uninstall();
 
 		$drops = array_values( array_filter( $queries, static fn( string $query ): bool => str_contains( $query, 'DROP' ) ) );
-		$this->assertCount( 2, $drops );
+		$this->assertCount( 3, $drops );
 		$this->assertStringContainsString( Schema::events_table(), $drops[0] );
 		$this->assertStringContainsString( Schema::leads_table(), $drops[1] );
+		$this->assertStringContainsString( Schema::rate_limits_table(), $drops[2] );
 
 		foreach ( Installer::OPTIONS as $option ) {
 			$this->assertFalse( get_option( $option ), $option );
 		}
 
 		wp_cache_flush();
-		$this->assertFalse( get_transient( 'af_estimates_rl_site' ) );
 		$this->assertFalse( get_transient( 'af_estimates_notices_1' ) );
 		$this->assertSame( 'kept', get_transient( 'other_plugin_value' ) );
 		$this->assertFalse( wp_next_scheduled( Retention::HOOK ) );
@@ -185,18 +185,88 @@ final class LifecycleTest extends Test_Case {
 			}
 		);
 
-		$this->assertSame( 0, $limiter->retry_after( 'v_test', 2 ) );
-		$limiter->record( 'v_test' );
+		$this->assertSame( 0, $limiter->consume( 'v_test', 2 ) );
 		$now += 600;
-		$limiter->record( 'v_test' );
+		$this->assertSame( 0, $limiter->consume( 'v_test', 2 ) );
 
-		$this->assertSame( 3000, $limiter->retry_after( 'v_test', 2 ) );
-		$this->assertNotFalse( get_transient( Rate_Limiter::PREFIX . 'v_test' ) );
+		$this->assertSame( 3000, $limiter->consume( 'v_test', 2 ) );
+		$this->assertSame( 2, $limiter->count( 'v_test' ), 'A refused request is not counted.' );
 
 		$now += 3000;
-		$this->assertSame( 0, $limiter->retry_after( 'v_test', 2 ) );
+		$this->assertSame( 0, $limiter->consume( 'v_test', 2 ) );
+		$this->assertSame( 2, $limiter->count( 'v_test' ), 'The first hit has left the window.' );
 
-		$this->assertSame( 0, $limiter->retry_after( 'v_other', 2 ), 'Buckets are separate.' );
+		$this->assertSame( 0, $limiter->consume( 'v_other', 2 ), 'Buckets are separate.' );
+	}
+
+	/**
+	 * Runs a second limiter in the middle of the first one's queries, the way a parallel request would.
+	 *
+	 * @param string $moment insert: before the first one's increment; count: between its increment and its count.
+	 * @return array<string, int> Seconds to wait for each request; 0 when it went ahead.
+	 */
+	private function race_two_requests( string $moment ): array {
+		$limiter = new Rate_Limiter();
+		$results = array();
+		$raced   = false;
+
+		$racer = static function ( string $query ) use ( &$raced, &$results, $limiter, $moment ): string {
+			$is_moment = 'insert' === $moment ? str_starts_with( $query, 'INSERT INTO ' . Schema::rate_limits_table() ) : str_starts_with( $query, 'SELECT slot, hits' );
+
+			if ( ! $raced && $is_moment ) {
+				$raced            = true;
+				$results['other'] = $limiter->consume( 'race', 1 );
+			}
+
+			return $query;
+		};
+
+		add_filter( 'query', $racer );
+		$results['first'] = $limiter->consume( 'race', 1 );
+		remove_filter( 'query', $racer );
+
+		$this->assertTrue( $raced );
+
+		return $results;
+	}
+
+	/**
+	 * Where the parallel request lands.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function race_provider(): array {
+		return array(
+			'before the increment'           => array( 'insert' ),
+			'between increment and counting' => array( 'count' ),
+		);
+	}
+
+	/**
+	 * Parallel requests never get past the limit together.
+	 *
+	 * @dataProvider race_provider
+	 *
+	 * @param string $moment Where the second request runs.
+	 */
+	public function test_parallel_requests_cannot_both_take_the_last_slot( string $moment ): void {
+		$results = $this->race_two_requests( $moment );
+
+		$this->assertCount( 1, array_filter( $results, static fn( int $retry_after ): bool => 0 === $retry_after ) );
+		$this->assertSame( 1, ( new Rate_Limiter() )->count( 'race' ) );
+	}
+
+	public function test_the_purge_prunes_spent_rate_limit_slots(): void {
+		global $wpdb;
+
+		$now = time() - 2 * HOUR_IN_SECONDS;
+		( new Rate_Limiter( static fn(): int => $now ) )->consume( 'old', 5 );
+		( new Rate_Limiter() )->consume( 'fresh', 5 );
+
+		Plugin::instance()->run_retention_purge();
+
+		$buckets = $wpdb->get_col( 'SELECT bucket FROM ' . Schema::rate_limits_table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared
+		$this->assertSame( array( 'fresh' ), $buckets );
 	}
 
 	public function test_reply_by_skips_weekends(): void {

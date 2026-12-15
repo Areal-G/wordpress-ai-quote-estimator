@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Schema {
 
-	public const VERSION        = '1';
+	public const VERSION        = '2';
 	public const VERSION_OPTION = 'af_estimates_db_version';
 
 	/**
@@ -39,6 +39,15 @@ final class Schema {
 	}
 
 	/**
+	 * The rate-limit counters, with the site's prefix.
+	 */
+	public static function rate_limits_table(): string {
+		global $wpdb;
+
+		return $wpdb->prefix . 'af_rate_limits';
+	}
+
+	/**
 	 * CREATE TABLE statements in the format dbDelta() expects (two spaces before PRIMARY KEY, one key per line).
 	 *
 	 * @return list<string>
@@ -49,6 +58,7 @@ final class Schema {
 		$charset = $wpdb->get_charset_collate();
 		$leads   = self::leads_table();
 		$events  = self::events_table();
+		$limits  = self::rate_limits_table();
 
 		return array(
 			"CREATE TABLE {$leads} (
@@ -94,6 +104,12 @@ final class Schema {
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY lead_id (lead_id)
+) {$charset};",
+			"CREATE TABLE {$limits} (
+  bucket varchar(64) NOT NULL,
+  slot int(10) unsigned NOT NULL,
+  hits int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (bucket,slot)
 ) {$charset};",
 		);
 	}

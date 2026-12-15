@@ -173,12 +173,9 @@ final class Rest_Controller {
 	}
 
 	/**
-	 * The visitor's address. Only REMOTE_ADDR is used: forwarded-for headers are set by the client and would let
-	 * anyone choose their own rate-limit bucket. Behind a reverse proxy, the proxy must set REMOTE_ADDR.
+	 * The visitor's limit key: see Visitor_Address.
 	 */
 	public static function visitor_key(): string {
-		$address = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-
-		return false !== filter_var( $address, FILTER_VALIDATE_IP ) ? $address : 'unknown';
+		return Visitor_Address::key( $_SERVER );
 	}
 }
