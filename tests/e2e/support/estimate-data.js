@@ -38,8 +38,8 @@ export const KITCHEN_RANGE = priceRange(KITCHEN_LOW, KITCHEN_HIGH);
 
 /** Price-book labels of the eleven lines in the galley kitchen estimate. */
 export const KITCHEN_LINES = [
-	'Demolition and haul-away, kitchen',
-	'Semi-custom cabinets, installed',
+	'Demolition and hauling, kitchen',
+	'Semi\u2011custom cabinets, installed',
 	'Quartz counters with sink cutout',
 	'Wall tile, set and grouted',
 	'Luxury vinyl plank floor',

@@ -53,7 +53,7 @@ test('lists the items with their keys and prices', async ({ page }) => {
 	const cabinets = itemRows(page).filter({ hasText: 'cab.semi' });
 
 	await expect(cabinets).toContainText(
-		'Semi-custom cabinets, installed'
+		'Semi\u2011custom cabinets, installed'
 	);
 	await expect(cabinets).toContainText('$600');
 	await expect(cabinets).toContainText('$800');

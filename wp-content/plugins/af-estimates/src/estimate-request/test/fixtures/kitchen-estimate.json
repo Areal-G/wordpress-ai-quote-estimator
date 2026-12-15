@@ -14,7 +14,7 @@
 	"items": [
 		{
 			"key": "demolition.kitchen",
-			"label": "Demolition and haul-away, kitchen",
+			"label": "Demolition and hauling, kitchen",
 			"unit": "each",
 			"quantity": 1,
 			"unit_low": 1800,
