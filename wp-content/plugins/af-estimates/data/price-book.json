@@ -42,8 +42,8 @@
 	},
 	"items": [
 		{
-			"key": "demo.kitchen",
-			"label": "Strip-out and disposal, kitchen",
+			"key": "demolition.kitchen",
+			"label": "Demolition and haul-away, kitchen",
 			"unit": "each",
 			"low": 1800,
 			"high": 2600,
@@ -51,8 +51,8 @@
 			"max_quantity": 1
 		},
 		{
-			"key": "demo.bath",
-			"label": "Strip-out and disposal, bathroom",
+			"key": "demolition.bath",
+			"label": "Demolition and haul-away, bathroom",
 			"unit": "each",
 			"low": 1200,
 			"high": 1900,
@@ -60,8 +60,8 @@
 			"max_quantity": 2
 		},
 		{
-			"key": "demo.room",
-			"label": "Strip-out and disposal, other room",
+			"key": "demolition.room",
+			"label": "Demolition and haul-away, other room",
 			"unit": "each",
 			"low": 900,
 			"high": 1500,
@@ -70,7 +70,7 @@
 		},
 		{
 			"key": "cab.stock",
-			"label": "Stock cabinets, supplied and fitted",
+			"label": "Stock cabinets, installed",
 			"unit": "lin_ft",
 			"low": 300,
 			"high": 450,
@@ -79,7 +79,7 @@
 		},
 		{
 			"key": "cab.semi",
-			"label": "Semi-custom cabinets, supplied and fitted",
+			"label": "Semi-custom cabinets, installed",
 			"unit": "lin_ft",
 			"low": 600,
 			"high": 800,
@@ -88,7 +88,7 @@
 		},
 		{
 			"key": "cab.custom",
-			"label": "Custom cabinets, supplied and fitted",
+			"label": "Custom cabinets, installed",
 			"unit": "lin_ft",
 			"low": 900,
 			"high": 1300,
@@ -106,7 +106,7 @@
 		},
 		{
 			"key": "ctr.quartz",
-			"label": "Quartz counters with sink cut-out",
+			"label": "Quartz counters with sink cutout",
 			"unit": "sq_ft",
 			"low": 100,
 			"high": 140,
@@ -151,7 +151,7 @@
 		},
 		{
 			"key": "floor.hardwood",
-			"label": "Hardwood floor, supplied and finished",
+			"label": "Hardwood floor, installed and finished",
 			"unit": "sq_ft",
 			"low": 14,
 			"high": 22,
@@ -178,7 +178,7 @@
 		},
 		{
 			"key": "tub.replace",
-			"label": "Bathtub, supplied and fitted",
+			"label": "Bathtub, installed",
 			"unit": "each",
 			"low": 2400,
 			"high": 4200,
@@ -205,7 +205,7 @@
 		},
 		{
 			"key": "toilet.replace",
-			"label": "Toilet, supplied and fitted",
+			"label": "Toilet, installed",
 			"unit": "each",
 			"low": 550,
 			"high": 900,
@@ -259,7 +259,7 @@
 		},
 		{
 			"key": "light.recessed",
-			"label": "Recessed light, wired and fitted",
+			"label": "Recessed light, wired and installed",
 			"unit": "each",
 			"low": 350,
 			"high": 500,
@@ -340,7 +340,7 @@
 		},
 		{
 			"key": "hvac.extend",
-			"label": "Extend heating and ducting",
+			"label": "Extend heating and ductwork",
 			"unit": "each",
 			"low": 1800,
 			"high": 3200,

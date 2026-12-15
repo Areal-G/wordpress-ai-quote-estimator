@@ -13,8 +13,8 @@
 	"currency": "USD",
 	"items": [
 		{
-			"key": "demo.kitchen",
-			"label": "Strip-out and disposal, kitchen",
+			"key": "demolition.kitchen",
+			"label": "Demolition and haul-away, kitchen",
 			"unit": "each",
 			"quantity": 1,
 			"unit_low": 1800,
@@ -25,7 +25,7 @@
 		},
 		{
 			"key": "cab.semi",
-			"label": "Semi-custom cabinets, supplied and fitted",
+			"label": "Semi-custom cabinets, installed",
 			"unit": "lin_ft",
 			"quantity": 22,
 			"unit_low": 600,
@@ -36,14 +36,14 @@
 		},
 		{
 			"key": "ctr.quartz",
-			"label": "Quartz counters with sink cut-out",
+			"label": "Quartz counters with sink cutout",
 			"unit": "sq_ft",
 			"quantity": 38,
 			"unit_low": 100,
 			"unit_high": 140,
 			"low": 3800,
 			"high": 5320,
-			"note": "Both runs, with an undermount sink cut-out"
+			"note": "Both runs, with an undermount sink cutout"
 		},
 		{
 			"key": "tile.wall",
@@ -91,7 +91,7 @@
 		},
 		{
 			"key": "light.recessed",
-			"label": "Recessed light, wired and fitted",
+			"label": "Recessed light, wired and installed",
 			"unit": "each",
 			"quantity": 6,
 			"unit_low": 350,

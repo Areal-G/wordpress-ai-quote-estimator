@@ -53,7 +53,7 @@ test('lists the items with their keys and prices', async ({ page }) => {
 	const cabinets = itemRows(page).filter({ hasText: 'cab.semi' });
 
 	await expect(cabinets).toContainText(
-		'Semi-custom cabinets, supplied and fitted'
+		'Semi-custom cabinets, installed'
 	);
 	await expect(cabinets).toContainText('$600');
 	await expect(cabinets).toContainText('$800');
@@ -68,7 +68,7 @@ test('adds an item and edits its price', async ({ page }) => {
 	await page.getByRole('textbox', { name: 'Key' }).fill(key);
 	await page
 		.getByRole('textbox', { name: 'Item' })
-		.fill('Open shelving, fitted');
+		.fill('Open shelving, installed');
 	await page.getByRole('combobox', { name: 'Unit' }).selectOption('each');
 	await page
 		.getByRole('group', { name: 'Used for' })
@@ -78,7 +78,7 @@ test('adds an item and edits its price', async ({ page }) => {
 	await savePrices(page, 300, 450);
 
 	const row = itemRows(page).filter({ hasText: key });
-	await expect(row).toContainText('Open shelving, fitted');
+	await expect(row).toContainText('Open shelving, installed');
 	await expect(row).toContainText('$450');
 
 	await row.getByRole('link', { name: /^Edit/ }).click();

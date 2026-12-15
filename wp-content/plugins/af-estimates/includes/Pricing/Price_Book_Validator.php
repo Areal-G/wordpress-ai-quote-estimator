@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 final class Price_Book_Validator {
 
 	/**
-	 * Keys are lower-case words joined by dots, for example "demo.kitchen" or "cab.semi".
+	 * Keys are lower-case words joined by dots, for example "demolition.kitchen" or "cab.semi".
 	 */
 	public const KEY_PATTERN = '/^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){0,3}$/';
 

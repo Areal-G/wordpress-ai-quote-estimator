@@ -55,7 +55,7 @@ final class PriceBookTest extends Test_Case {
 		$this->assertSame( Price_Book::bundled()->to_array(), $book->to_array() );
 		$this->assertSame( 12, $book->management_percent() );
 		$this->assertSame( 100, $book->round_to() );
-		$this->assertContains( 'demo.kitchen', $book->keys() );
+		$this->assertContains( 'demolition.kitchen', $book->keys() );
 	}
 
 	public function test_a_broken_stored_price_book_falls_back_to_the_bundled_one(): void {
@@ -140,7 +140,7 @@ final class PriceBookTest extends Test_Case {
 	}
 
 	public function test_keys_must_be_unique(): void {
-		$result = self::validator()->validate_item( self::item( array( 'key' => 'demo.kitchen' ) ), Price_Book::bundled()->keys() );
+		$result = self::validator()->validate_item( self::item( array( 'key' => 'demolition.kitchen' ) ), Price_Book::bundled()->keys() );
 
 		$this->assertArrayHasKey( 'key', $result['errors'] );
 	}
@@ -164,7 +164,7 @@ final class PriceBookTest extends Test_Case {
 		$book = Price_Book::bundled()->with_items(
 			array(
 				array(
-					'key'          => 'demo.kitchen',
+					'key'          => 'demolition.kitchen',
 					'label'        => '=HYPERLINK("http://evil.example")',
 					'unit'         => 'each',
 					'low'          => 1,
@@ -330,8 +330,8 @@ final class PriceBookTest extends Test_Case {
 		$html = (string) ob_get_clean();
 
 		$this->assertStringContainsString( '<th scope="col">Key</th>', $html );
-		$this->assertStringContainsString( '<code>demo.kitchen</code>', $html );
-		$this->assertStringContainsString( 'edit=demo.kitchen', $html );
+		$this->assertStringContainsString( '<code>demolition.kitchen</code>', $html );
+		$this->assertStringContainsString( 'edit=demolition.kitchen', $html );
 		$this->assertStringContainsString( 'Add item', $html );
 	}
 }

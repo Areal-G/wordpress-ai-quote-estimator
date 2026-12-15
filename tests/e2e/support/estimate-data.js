@@ -38,20 +38,20 @@ export const KITCHEN_RANGE = priceRange(KITCHEN_LOW, KITCHEN_HIGH);
 
 /** Price-book labels of the eleven lines in the galley kitchen estimate. */
 export const KITCHEN_LINES = [
-	'Strip-out and disposal, kitchen',
-	'Semi-custom cabinets, supplied and fitted',
-	'Quartz counters with sink cut-out',
+	'Demolition and haul-away, kitchen',
+	'Semi-custom cabinets, installed',
+	'Quartz counters with sink cutout',
 	'Wall tile, set and grouted',
 	'Luxury vinyl plank floor',
 	'New circuit and outlet',
 	'Sink, dishwasher and gas reconnection',
-	'Recessed light, wired and fitted',
+	'Recessed light, wired and installed',
 	'Drywall repair and paint prep',
 	'Appliance installation',
 	'Permits and inspections',
 ];
 
-export const KITCHEN_KEYS = ['demo.kitchen', 'cab.semi', 'ctr.quartz'];
+export const KITCHEN_KEYS = ['demolition.kitchen', 'cab.semi', 'ctr.quartz'];
 
 export const KITCHEN_QUESTIONS = [
 	'Is the fridge moving to an outside wall or an inside wall?',
