@@ -151,6 +151,8 @@ final class ThemeContractTest extends Test_Case {
 	}
 
 	public function test_without_the_theme_the_site_title_names_the_business(): void {
+		// The suite runs with the alder-finch theme active, which fills the filter; this is a site without it.
+		remove_all_filters( Settings::BUSINESS_FILTER );
 		update_option( 'blogname', 'Cedar Row Builders' );
 		$settings = Plugin::instance()->settings();
 

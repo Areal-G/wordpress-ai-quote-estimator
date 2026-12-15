@@ -69,6 +69,16 @@ final class Business {
 	);
 
 	/**
+	 * Starts the filter from the theme's details, so code that applies it with an empty array (the estimates plugin,
+	 * for a phone, name or email its owner left empty) gets them too. Priority 0 leaves every later callback free to
+	 * change them.
+	 */
+	public static function register(): void {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The constant holds alder_finch_business_details.
+		add_filter( self::FILTER, static fn( $details ) => array_merge( self::DEFAULTS, is_array( $details ) ? $details : array() ), 0 );
+	}
+
+	/**
 	 * Every detail, after the filter. A filtered value of the wrong type falls back to the default.
 	 *
 	 * @return Details
