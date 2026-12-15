@@ -32,13 +32,16 @@
 	"scripts": {
 		"lint": "phpcs",
 		"lint:fix": "phpcbf",
-		"analyse": "phpstan analyse --memory-limit=1G",
+		"analyse": [
+			"phpstan analyse --memory-limit=1G",
+			"phpstan analyse --memory-limit=1G --configuration=phpstan-tests.neon.dist"
+		],
 		"test": "phpunit"
 	},
 	"scripts-descriptions": {
 		"lint": "Check PHP against the WordPress Coding Standards and PHP 8.1+ compatibility.",
 		"lint:fix": "Fix what PHPCS can fix by itself.",
-		"analyse": "Run PHPStan at level 8 with the WordPress extension.",
+		"analyse": "Run PHPStan at level 8 with the WordPress extension, then on the plugin's tests at level 6.",
 		"test": "Run the plugin's and the theme's PHPUnit tests with the WordPress test suite."
 	}
 }
