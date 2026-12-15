@@ -20,8 +20,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The estimate flow behind the REST routes and the PHP API:
  *
- * Honeypot → field checks → visitor limit → service area → site limit → model → price book → saved lead →
- * webhook (scheduled, so the visitor never waits on it) → emails.
+ * Honeypot → field checks → visitor limit → lead cap → service area → site limit → model → price book → saved lead →
+ * webhook and emails (both scheduled, so the visitor never waits on them).
  *
  * Whenever the assistant cannot price a request, the lead is still saved and the visitor is told a person will
  * price it by hand.
@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  * @phpstan-import-type Visitor_Request from Request_Validator
  * @phpstan-import-type Meta from Claude_Result
  */
-final class Submissions {
+final class Estimate_Service {
 
 	public const SITE_BUCKET          = 'site';
 	public const LEADS_BUCKET         = 'leads';
@@ -134,7 +134,7 @@ final class Submissions {
 	 * @param string               $visitor_key Identifies the caller for the per-visitor limit.
 	 * @param Visitor_Request|null $checked     The fields already checked by the REST route; checked here when null.
 	 */
-	public function process( array $params, string $visitor_key, ?array $checked = null ): Answer {
+	public function process( array $params, string $visitor_key, ?array $checked = null ): Api_Response {
 		if ( '' !== ( is_string( $params['website'] ?? null ) ? trim( $params['website'] ) : '' ) ) {
 			// Only bots fill the hidden field. They get the same answer as spam, and nothing is saved or sent.
 			return $this->not_a_job_answer();
@@ -181,7 +181,7 @@ final class Submissions {
 		}
 
 		if ( 'needs_detail' === $output['status'] ) {
-			return Answer::ok(
+			return Api_Response::ok(
 				array(
 					'status'    => 'needs_detail',
 					'questions' => $output['questions'],
@@ -225,7 +225,7 @@ final class Submissions {
 		$this->webhooks->queue( $lead['id'] );
 		$email_sent = $this->mailer->queue( $lead );
 
-		return Answer::ok( ( new Estimate_Presenter( $this->book ) )->answer( $lead, $token, $email_sent ) );
+		return Api_Response::ok( ( new Estimate_Presenter( $this->book ) )->answer( $lead, $token, $email_sent ) );
 	}
 
 	/**
@@ -235,7 +235,7 @@ final class Submissions {
 	 * @param array<mixed> $params      token and answers (question → chosen option).
 	 * @param string       $visitor_key Identifies the caller for the per-visitor limit.
 	 */
-	public function answer( string $reference, array $params, string $visitor_key ): Answer {
+	public function answer( string $reference, array $params, string $visitor_key ): Api_Response {
 		$lead = $this->lead_for_token( $reference, $params['token'] ?? null );
 
 		if ( null === $lead || 'ai' !== $lead['pricing'] ) {
@@ -257,7 +257,7 @@ final class Submissions {
 		$retry_after = $this->limiter->consume( self::SITE_BUCKET, $this->settings->site_limit() );
 
 		if ( $retry_after > 0 ) {
-			return Answer::error(
+			return Api_Response::error(
 				'af_rate_limited',
 				__( "We're pricing a lot of requests right now. Try again in a few minutes.", 'af-estimates' ),
 				429,
@@ -285,7 +285,7 @@ final class Submissions {
 				)
 			);
 
-			return Answer::ok( $this->by_hand_body( $lead['reference'], 'unavailable', false ) );
+			return Api_Response::ok( $this->by_hand_body( $lead['reference'], 'unavailable', false ) );
 		}
 
 		$this->leads->update(
@@ -301,7 +301,7 @@ final class Submissions {
 
 		$updated = $this->leads->find( $lead['id'] ) ?? $lead;
 
-		return Answer::ok( ( new Estimate_Presenter( $this->book ) )->answer( $updated, (string) $params['token'], false, true ) );
+		return Api_Response::ok( ( new Estimate_Presenter( $this->book ) )->answer( $updated, (string) $params['token'], false, true ) );
 	}
 
 	/**
@@ -311,7 +311,7 @@ final class Submissions {
 	 * @param string       $reference Lead reference.
 	 * @param array<mixed> $params    token.
 	 */
-	public function resend_email( string $reference, array $params ): Answer {
+	public function resend_email( string $reference, array $params ): Api_Response {
 		$lead = $this->lead_for_token( $reference, $params['token'] ?? null );
 
 		if ( null === $lead || 'not_a_job' === $lead['status'] ) {
@@ -321,7 +321,7 @@ final class Submissions {
 		$last_sent = max( (int) strtotime( $lead['created_at'] . ' UTC' ), $this->mailer->last_visitor_email_time( $lead['id'] ) ?? 0 );
 
 		if ( time() - $last_sent < self::EMAIL_RESEND_SECONDS ) {
-			return Answer::error(
+			return Api_Response::error(
 				'af_rate_limited',
 				__( 'We sent a copy a few minutes ago. Check your spam folder, or ask again in a few minutes.', 'af-estimates' ),
 				429,
@@ -330,7 +330,7 @@ final class Submissions {
 		}
 
 		if ( $this->mailer->recipient_is_full( $lead['email'] ) ) {
-			return Answer::error(
+			return Api_Response::error(
 				'af_rate_limited',
 				__( 'We’ve sent this address all the emails we can for today. Check your spam folder, or call us.', 'af-estimates' ),
 				429,
@@ -339,14 +339,14 @@ final class Submissions {
 		}
 
 		if ( ! $this->mailer->send_visitor_copy( $lead ) ) {
-			return Answer::error(
+			return Api_Response::error(
 				'af_email_failed',
 				__( "We couldn't send the email just now. Try again in a few minutes.", 'af-estimates' ),
 				503
 			);
 		}
 
-		return Answer::ok(
+		return Api_Response::ok(
 			array(
 				'sent'  => true,
 				'email' => $lead['email'],
@@ -359,8 +359,8 @@ final class Submissions {
 	 *
 	 * @param array<string, string> $errors Messages keyed by field.
 	 */
-	public static function invalid( array $errors ): Answer {
-		return Answer::error(
+	public static function invalid( array $errors ): Api_Response {
+		return Api_Response::error(
 			'af_invalid_request',
 			__( 'Some details need another look.', 'af-estimates' ),
 			400,
@@ -371,8 +371,8 @@ final class Submissions {
 	/**
 	 * The 404 for an unknown reference and for a wrong token alike, so references cannot be probed.
 	 */
-	public static function not_found(): Answer {
-		return Answer::error( 'af_not_found', __( "We couldn't find that estimate.", 'af-estimates' ), 404 );
+	public static function not_found(): Api_Response {
+		return Api_Response::error( 'af_not_found', __( "We couldn't find that estimate.", 'af-estimates' ), 404 );
 	}
 
 	/**
@@ -390,7 +390,7 @@ final class Submissions {
 	 * @param string          $reason       unavailable, site_limit or outside_area.
 	 * @param Meta|null       $meta         The failed call's details, when there was a call.
 	 */
-	private function save_for_pricing_by_hand( array $request, string $visitor_hash, string $reason, ?array $meta ): Answer {
+	private function save_for_pricing_by_hand( array $request, string $visitor_hash, string $reason, ?array $meta ): Api_Response {
 		$lead = $this->leads->create(
 			$this->lead_columns( $request, $visitor_hash, Visitor_Token::generate() ) + array(
 				'pricing'        => 'by_hand',
@@ -401,7 +401,7 @@ final class Submissions {
 
 		$this->webhooks->queue( $lead['id'] );
 
-		return Answer::ok( $this->by_hand_body( $lead['reference'], $reason, $this->mailer->queue( $lead ) ) );
+		return Api_Response::ok( $this->by_hand_body( $lead['reference'], $reason, $this->mailer->queue( $lead ) ) );
 	}
 
 	/**
@@ -434,8 +434,8 @@ final class Submissions {
 	/**
 	 * The answer for spam and offers.
 	 */
-	private function not_a_job_answer(): Answer {
-		return Answer::ok(
+	private function not_a_job_answer(): Api_Response {
+		return Api_Response::ok(
 			array(
 				'status'  => 'not_a_job',
 				'message' => __( "This form is for renovation estimates. If you have a project in mind, tell us about it and we'll price it.", 'af-estimates' ),
@@ -450,7 +450,7 @@ final class Submissions {
 	 * send, even when the estimating limit has already moved requests to pricing by hand. The cap is twice the
 	 * site's estimate limit (at least 20) and can be changed with the af_estimates_lead_cap filter.
 	 */
-	private function lead_limit(): ?Answer {
+	private function lead_limit(): ?Api_Response {
 		/**
 		 * Filters how many requests the site saves as leads per hour.
 		 *
@@ -465,7 +465,7 @@ final class Submissions {
 
 		$phone = $this->settings->phone();
 
-		return Answer::error(
+		return Api_Response::error(
 			'af_busy',
 			'' !== $phone
 				/* translators: %s: phone number. */
@@ -481,12 +481,12 @@ final class Submissions {
 	 *
 	 * @param string $visitor_hash Hashed visitor address.
 	 */
-	private function visitor_limit( string $visitor_hash ): ?Answer {
+	private function visitor_limit( string $visitor_hash ): ?Api_Response {
 		$limit       = $this->settings->visitor_limit();
 		$retry_after = $this->limiter->consume( Rate_Limiter::visitor_bucket( $visitor_hash ), $limit );
 
 		if ( $retry_after > 0 ) {
-			return Answer::error(
+			return Api_Response::error(
 				'af_rate_limited',
 				/* translators: %d: estimates allowed per hour. */
 				sprintf( _n( "That's %d estimate in an hour.", "That's %d estimates in an hour.", $limit, 'af-estimates' ), $limit ),

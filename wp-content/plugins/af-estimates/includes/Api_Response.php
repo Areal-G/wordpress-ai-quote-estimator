@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * The HTTP status and JSON body for a request, shared by the REST controller and the PHP API.
  * Errors use the same body shape as a WP_Error sent through the REST API: code, message and data.
  */
-final class Answer {
+final class Api_Response {
 
 	/**
 	 * HTTP status.

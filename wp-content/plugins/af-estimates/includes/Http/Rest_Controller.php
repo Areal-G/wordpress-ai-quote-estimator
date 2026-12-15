@@ -10,7 +10,7 @@ declare( strict_types=1 );
 namespace AlderFinch\Estimates\Http;
 
 use AlderFinch\Estimates\Request_Validator;
-use AlderFinch\Estimates\Submissions;
+use AlderFinch\Estimates\Estimate_Service;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,16 +36,16 @@ final class Rest_Controller {
 	/**
 	 * Builds the estimate flow on first use.
 	 *
-	 * @var \Closure(): Submissions
+	 * @var \Closure(): Estimate_Service
 	 */
 	private \Closure $factory;
 
 	/**
 	 * The estimate flow, once built.
 	 *
-	 * @var Submissions|null
+	 * @var Estimate_Service|null
 	 */
-	private ?Submissions $submissions = null;
+	private ?Estimate_Service $service = null;
 
 	/**
 	 * Checks the estimate fields.
@@ -64,8 +64,8 @@ final class Rest_Controller {
 	/**
 	 * Creates the controller.
 	 *
-	 * @param \Closure(): Submissions $factory   Builds the estimate flow.
-	 * @param Request_Validator       $validator Checks the estimate fields.
+	 * @param \Closure(): Estimate_Service $factory   Builds the estimate flow.
+	 * @param Request_Validator            $validator Checks the estimate fields.
 	 */
 	public function __construct( \Closure $factory, Request_Validator $validator ) {
 		$this->factory   = $factory;
@@ -76,12 +76,12 @@ final class Rest_Controller {
 	/**
 	 * The estimate flow.
 	 */
-	private function submissions(): Submissions {
-		if ( null === $this->submissions ) {
-			$this->submissions = ( $this->factory )();
+	private function service(): Estimate_Service {
+		if ( null === $this->service ) {
+			$this->service = ( $this->factory )();
 		}
 
-		return $this->submissions;
+		return $this->service;
 	}
 
 	/**
@@ -214,7 +214,7 @@ final class Rest_Controller {
 		$checked = $this->validator->validate( $params );
 
 		if ( null === $checked['values'] ) {
-			return Submissions::invalid( $checked['errors'] )->to_rest_error();
+			return Estimate_Service::invalid( $checked['errors'] )->to_rest_error();
 		}
 
 		$this->checked[ $request ] = $checked['values'];
@@ -234,7 +234,7 @@ final class Rest_Controller {
 			return true;
 		}
 
-		return Submissions::invalid( array( 'answers' => __( 'Choose one of the listed answers for each question.', 'af-estimates' ) ) )->to_rest_error();
+		return Estimate_Service::invalid( array( 'answers' => __( 'Choose one of the listed answers for each question.', 'af-estimates' ) ) )->to_rest_error();
 	}
 
 	/**
@@ -243,7 +243,7 @@ final class Rest_Controller {
 	 * @param \WP_REST_Request<array<string, mixed>> $request Request.
 	 */
 	public function create_estimate( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		return $this->submissions()->process( $request->get_params(), self::visitor_key(), $this->checked[ $request ] ?? null )->to_rest();
+		return $this->service()->process( $request->get_params(), self::visitor_key(), $this->checked[ $request ] ?? null )->to_rest();
 	}
 
 	/**
@@ -252,7 +252,7 @@ final class Rest_Controller {
 	 * @param \WP_REST_Request<array<string, mixed>> $request Request.
 	 */
 	public function answer_questions( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		return $this->submissions()->answer( (string) $request['reference'], $request->get_params(), self::visitor_key() )->to_rest();
+		return $this->service()->answer( (string) $request['reference'], $request->get_params(), self::visitor_key() )->to_rest();
 	}
 
 	/**
@@ -261,7 +261,7 @@ final class Rest_Controller {
 	 * @param \WP_REST_Request<array<string, mixed>> $request Request.
 	 */
 	public function resend_email( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		return $this->submissions()->resend_email( (string) $request['reference'], $request->get_params() )->to_rest();
+		return $this->service()->resend_email( (string) $request['reference'], $request->get_params() )->to_rest();
 	}
 
 	/**

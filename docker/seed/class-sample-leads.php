@@ -364,7 +364,7 @@ final class Sample_Leads {
 		}
 
 		try {
-			return $this->plugin->submissions()->submit( $params, $visitor_key );
+			return $this->plugin->estimate_service()->submit( $params, $visitor_key );
 		} finally {
 			remove_filter( 'pre_http_request', $timeout, 1 );
 		}

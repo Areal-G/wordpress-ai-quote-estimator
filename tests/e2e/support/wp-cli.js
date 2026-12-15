@@ -164,7 +164,7 @@ export async function submitEstimate(params) {
 	const php = [
 		`$params = json_decode( base64_decode( '${encoded}' ), true );`,
 		'$plugin = \\AlderFinch\\Estimates\\Plugin::instance();',
-		`echo wp_json_encode( $plugin->submissions()->submit( $params, 'e2e-${randomUUID()}' ) );`,
+		`echo wp_json_encode( $plugin->estimate_service()->submit( $params, 'e2e-${randomUUID()}' ) );`,
 	].join(' ');
 	return JSON.parse(await wp('eval', php));
 }
