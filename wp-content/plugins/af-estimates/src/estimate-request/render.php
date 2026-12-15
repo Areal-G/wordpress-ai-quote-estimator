@@ -107,17 +107,22 @@ if ( 'compact' === $af_variant ) {
 	?>
 	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'af-estimate af-estimate--compact' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core escapes every attribute. ?>>
 		<form class="af-estimate__card" action="<?php echo esc_url( $af_page_url ); ?>" method="get" data-af-handoff>
-			<fieldset class="af-estimate__field">
-				<legend class="af-estimate__label"><?php esc_html_e( 'What are we renovating?', 'af-estimates' ); ?></legend>
-				<div class="af-estimate__chips">
-					<?php foreach ( $af_types as $af_key => $af_label ) : ?>
-						<label class="af-estimate__chip">
-							<input type="radio" name="project_type" value="<?php echo esc_attr( (string) $af_key ); ?>" <?php checked( $af_selected, (string) $af_key ); ?>>
-							<span><?php echo esc_html( $af_label ); ?></span>
-						</label>
-					<?php endforeach; ?>
-				</div>
-			</fieldset>
+			<?php if ( 1 === count( $af_types ) ) : ?>
+				<?php /* A card on a kitchen page is about a kitchen: no question to ask. */ ?>
+				<input type="hidden" name="project_type" value="<?php echo esc_attr( (string) array_key_first( $af_types ) ); ?>">
+			<?php else : ?>
+				<fieldset class="af-estimate__field">
+					<legend class="af-estimate__label"><?php esc_html_e( 'What are we renovating?', 'af-estimates' ); ?></legend>
+					<div class="af-estimate__chips">
+						<?php foreach ( $af_types as $af_key => $af_label ) : ?>
+							<label class="af-estimate__chip">
+								<input type="radio" name="project_type" value="<?php echo esc_attr( (string) $af_key ); ?>" <?php checked( $af_selected, (string) $af_key ); ?>>
+								<span><?php echo esc_html( $af_label ); ?></span>
+							</label>
+						<?php endforeach; ?>
+					</div>
+				</fieldset>
+			<?php endif; ?>
 			<div class="af-estimate__field">
 				<label class="af-estimate__label" for="<?php echo esc_attr( $af_id . '-description' ); ?>"><?php esc_html_e( 'Describe the job in your own words', 'af-estimates' ); ?></label>
 				<?php /* No name on purpose: the text travels in sessionStorage, never in the page address. */ ?>
