@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 		<h1 class="wp-block-heading has-xx-large-font-size"><?php esc_html_e( 'What a renovation costs with us', 'alder-finch' ); ?></h1>
 		<!-- /wp:heading -->
 		<!-- wp:paragraph {"className":"af-lead"} -->
-		<p class="af-lead"><?php esc_html_e( 'Ranges from our own price book for homes in Pierce County, including labour, materials, permits and clean-up. Your estimate narrows them to your job, line by line.', 'alder-finch' ); ?></p>
+		<p class="af-lead"><?php esc_html_e( 'Ranges from our own price book for homes in Pierce County, including labor, materials, permits and cleanup. Your estimate narrows them to your job, line by line.', 'alder-finch' ); ?></p>
 		<!-- /wp:paragraph -->
 	</div>
 	<!-- /wp:group -->
@@ -80,7 +80,7 @@ defined( 'ABSPATH' ) || exit;
 		<!-- wp:list {"className":"af-checks"} -->
 		<ul class="wp-block-list af-checks">
 			<!-- wp:list-item -->
-			<li><?php esc_html_e( 'Covers our workmanship for 10 years from handover: tiling, carpentry, plumbing and electrical work we did.', 'alder-finch' ); ?></li>
+			<li><?php esc_html_e( 'Covers our workmanship for 10 years from completion: tiling, carpentry, plumbing and electrical work we did.', 'alder-finch' ); ?></li>
 			<!-- /wp:list-item -->
 			<!-- wp:list-item -->
 			<li><?php esc_html_e( 'Transfers to the next owner if you sell the house.', 'alder-finch' ); ?></li>

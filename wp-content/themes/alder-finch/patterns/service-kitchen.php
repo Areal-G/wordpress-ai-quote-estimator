@@ -11,6 +11,8 @@
 
 declare( strict_types=1 );
 
+use AlderFinch\Theme\Projects;
+
 defined( 'ABSPATH' ) || exit;
 
 $alder_finch_copy = array(
@@ -22,7 +24,7 @@ $alder_finch_copy = array(
 	'image'            => 'counter',
 	'image_alt'        => __( 'Long kitchen island with a wood base, a quartz top and pendant lights', 'alder-finch' ),
 	'costs_heading'    => __( 'Three levels of kitchen work', 'alder-finch' ),
-	'costs_text'       => __( 'Ranges for a typical 120–200 sq ft kitchen in Pierce County, including labour, materials, permits and clean-up.', 'alder-finch' ),
+	'costs_text'       => __( 'Ranges for a typical 120–200 sq ft kitchen in Pierce County, including labor, materials, permits and cleanup.', 'alder-finch' ),
 	'steps_heading'    => __( 'From first visit to first dinner', 'alder-finch' ),
 	'steps_text'       => __( 'Cabinets take the longest to arrive, so we order them before we take anything out. Your kitchen is out of use only while we build.', 'alder-finch' ),
 	'steps'            => array(
@@ -44,35 +46,16 @@ $alder_finch_copy = array(
 		array(
 			'label' => __( 'Weeks 6–13', 'alder-finch' ),
 			'title' => __( 'Build.', 'alder-finch' ),
-			'text'  => __( 'Strip-out, rough-in, inspection, cabinets, counters, finish.', 'alder-finch' ),
+			'text'  => __( 'Demolition, rough-in, inspection, cabinets, counters, finish.', 'alder-finch' ),
 		),
 		array(
-			'label' => __( 'Handover', 'alder-finch' ),
-			'title' => __( 'Walk-through and snag list,', 'alder-finch' ),
+			'label' => __( 'Completion', 'alder-finch' ),
+			'title' => __( 'Walk-through and punch list,', 'alder-finch' ),
 			'text'  => __( 'then the 10-year warranty starts.', 'alder-finch' ),
 		),
 	),
 	'work_heading'     => __( 'Kitchens we’ve built', 'alder-finch' ),
-	'work'             => array(
-		array(
-			'image' => 'rustic',
-			'alt'   => __( 'Farmhouse kitchen with a wooden island and open shelves', 'alder-finch' ),
-			'title' => __( 'Farmhouse, Proctor District', 'alder-finch' ),
-			'meta'  => __( 'Remodel · 7 weeks', 'alder-finch' ),
-		),
-		array(
-			'image' => 'marble',
-			'alt'   => __( 'White kitchen with a marble island and woven stools', 'alder-finch' ),
-			'title' => __( 'Open plan, Gig Harbor', 'alder-finch' ),
-			'meta'  => __( 'Full rebuild · 9 weeks', 'alder-finch' ),
-		),
-		array(
-			'image' => 'cabinet',
-			'alt'   => __( 'White shaker kitchen with a steel range', 'alder-finch' ),
-			'title' => __( 'Shaker white, University Place', 'alder-finch' ),
-			'meta'  => __( 'Remodel · 6 weeks', 'alder-finch' ),
-		),
-	),
+	'work'             => Projects::gallery_items( array( 'rustic', 'marble', 'cabinet' ), 'tier' ),
 	'estimate_eyebrow' => __( 'Price your kitchen', 'alder-finch' ),
 	'estimate_heading' => __( 'Your range, line by line, in about a minute', 'alder-finch' ),
 	'faq_heading'      => __( 'Kitchen questions', 'alder-finch' ),

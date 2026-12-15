@@ -4,10 +4,10 @@
 	"name": "alder-finch/trust-strip",
 	"version": "1.0.0",
 	"title": "Trust strip",
-	"category": "design",
+	"category": "alder-finch",
 	"icon": "awards",
-	"description": "A row of short promises, each with an icon: fixed price, warranty, licence.",
-	"keywords": ["promise", "warranty", "licence"],
+	"description": "A row of short promises, each with an icon: fixed price, warranty, license.",
+	"keywords": ["promise", "warranty", "license"],
 	"textdomain": "alder-finch",
 	"attributes": {
 		"items": {

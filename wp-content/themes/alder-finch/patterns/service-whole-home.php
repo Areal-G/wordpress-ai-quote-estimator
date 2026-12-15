@@ -11,18 +11,20 @@
 
 declare( strict_types=1 );
 
+use AlderFinch\Theme\Projects;
+
 defined( 'ABSPATH' ) || exit;
 
 $alder_finch_copy = array(
 	'service'          => 'whole-home',
 	'heading'          => __( 'Several rooms, one plan and one price', 'alder-finch' ),
-	'lead'             => __( 'Walls opened, a basement made liveable, or a whole floor reworked. One designer, one project lead and one fixed price for all of it.', 'alder-finch' ),
+	'lead'             => __( 'Walls opened, a basement made livable, or a whole floor reworked. One designer, one project lead and one fixed price for all of it.', 'alder-finch' ),
 	'primary'          => __( 'Price my project', 'alder-finch' ),
 	'secondary'        => __( 'Projects we’ve built', 'alder-finch' ),
-	'image'            => 'living',
-	'image_alt'        => __( 'Open living room with a timber ceiling and a large sofa', 'alder-finch' ),
+	'image'            => 'hero',
+	'image_alt'        => __( 'Open kitchen with a marble waterfall island and bar stools', 'alder-finch' ),
 	'costs_heading'    => __( 'Three sizes of whole-home work', 'alder-finch' ),
-	'costs_text'       => __( 'Ranges for homes of 1,200–2,400 sq ft in Pierce County, including design, labour, materials, permits and clean-up.', 'alder-finch' ),
+	'costs_text'       => __( 'Ranges for homes of 1,200–2,400 sq ft in Pierce County, including design, labor, materials, permits and cleanup.', 'alder-finch' ),
 	'steps_heading'    => __( 'From first visit to moving back in', 'alder-finch' ),
 	'steps_text'       => __( 'Bigger jobs need drawings and a building permit, so we plan for longer up front and keep the build itself as short as we can.', 'alder-finch' ),
 	'steps'            => array(
@@ -47,26 +49,13 @@ $alder_finch_copy = array(
 			'text'  => __( 'Room by room where we can, so part of the house stays usable.', 'alder-finch' ),
 		),
 		array(
-			'label' => __( 'Handover', 'alder-finch' ),
-			'title' => __( 'Walk-through and snag list,', 'alder-finch' ),
+			'label' => __( 'Completion', 'alder-finch' ),
+			'title' => __( 'Walk-through and punch list,', 'alder-finch' ),
 			'text'  => __( 'then the 10-year warranty starts.', 'alder-finch' ),
 		),
 	),
 	'work_heading'     => __( 'Projects we’ve built', 'alder-finch' ),
-	'work'             => array(
-		array(
-			'image' => 'marble',
-			'alt'   => __( 'Bright kitchen opened into the living room, with a marble island', 'alder-finch' ),
-			'title' => __( 'Open main floor, Gig Harbor', 'alder-finch' ),
-			'meta'  => __( 'Whole floor · 4 months', 'alder-finch' ),
-		),
-		array(
-			'image' => 'reno',
-			'alt'   => __( 'Kitchen during the build, with the walls stripped and the cabinets covered', 'alder-finch' ),
-			'title' => __( 'Kitchen and dining room, Fircrest', 'alder-finch' ),
-			'meta'  => __( 'Two rooms · during the build', 'alder-finch' ),
-		),
-	),
+	'work'             => Projects::gallery_items( array( 'counter', 'living' ), 'tier' ),
 	'estimate_eyebrow' => __( 'Price your project', 'alder-finch' ),
 	'estimate_heading' => __( 'Your range, line by line, in about a minute', 'alder-finch' ),
 	'faq_heading'      => __( 'Whole-home questions', 'alder-finch' ),

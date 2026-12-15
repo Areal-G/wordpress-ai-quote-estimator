@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 	<!-- wp:paragraph {"className":"af-lead"} -->
 	<p class="af-lead">
 		<?php esc_html_e( 'Try one of these, or call us on', 'alder-finch' ); ?>
-		<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::PHONE ); ?></a>.
+		<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::phone() ); ?></a>.
 	</p>
 	<!-- /wp:paragraph -->
 	<!-- wp:list {"className":"af-link-list"} -->

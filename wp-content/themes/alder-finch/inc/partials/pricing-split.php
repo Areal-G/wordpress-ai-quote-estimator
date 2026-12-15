@@ -73,14 +73,17 @@ $alder_finch_lines = array(
 		<!-- wp:paragraph {"className":"af-sample__total"} -->
 		<p class="af-sample__total"><?php echo esc_html( Money::full( 30300 ) . ' – ' . Money::full( 42700 ) ); ?></p>
 		<!-- /wp:paragraph -->
-		<!-- wp:table {"hasFixedLayout":false,"className":"af-sample__lines"} -->
-		<figure class="wp-block-table af-sample__lines"><table><tbody>
-			<?php foreach ( $alder_finch_lines as $alder_finch_line ) : ?>
-				<tr><td><?php echo esc_html( $alder_finch_line[0] ); ?></td><td><?php echo esc_html( Money::full_range( $alder_finch_line[1], $alder_finch_line[2] ) ); ?></td></tr>
-			<?php endforeach; ?>
-			<tr><td><?php esc_html_e( 'and 9 more lines', 'alder-finch' ); ?></td><td></td></tr>
-		</tbody></table><figcaption class="wp-element-caption"><?php esc_html_e( 'Biggest lines', 'alder-finch' ); ?></figcaption></figure>
-		<!-- /wp:table -->
+		<!-- wp:html -->
+		<div class="af-sample__lines">
+			<p class="af-sample__caption"><?php esc_html_e( 'Biggest lines', 'alder-finch' ); ?></p>
+			<dl>
+				<?php foreach ( $alder_finch_lines as $alder_finch_line ) : ?>
+					<div><dt><?php echo esc_html( $alder_finch_line[0] ); ?></dt><dd><?php echo esc_html( Money::full_range( $alder_finch_line[1], $alder_finch_line[2] ) ); ?></dd></div>
+				<?php endforeach; ?>
+			</dl>
+			<p class="af-sample__more"><?php esc_html_e( 'and 9 more lines', 'alder-finch' ); ?></p>
+		</div>
+		<!-- /wp:html -->
 		<!-- wp:paragraph {"className":"af-link-strong"} -->
 		<p class="af-link-strong"><a href="<?php echo esc_url( Business::estimate_url() ); ?>"><?php esc_html_e( 'Get your own estimate', 'alder-finch' ); ?></a></p>
 		<!-- /wp:paragraph -->
