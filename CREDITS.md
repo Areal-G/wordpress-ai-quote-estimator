@@ -18,10 +18,10 @@ credited here anyway. Each was cropped, resized and saved as WebP for the theme;
 | `joiner-*`  | Carpenter cutting a board              | Janosch Lino         | `photo-1544164560-adac3045edb2`    |
 | `cabinet-*` | White shaker kitchen                   | Lotus Design N Print | `photo-1588854337221-4cf9fa96059c` |
 | `counter-*` | Kitchen island with an oven under it   | Zac Gudakov          | `photo-1628745277862-bc0b2d68c50c` |
+| `share-*`   | Crop of the `counter` photo, for links | Zac Gudakov          | `photo-1628745277862-bc0b2d68c50c` |
 | `vanity-*`  | Stone vanity with an arched mirror     | Peter Muniz          | `photo-1763485956292-7b9bed7b3c10` |
-| `reno-*`    | Kitchen during renovation              | immo RENOVATION      | `photo-1618832515490-e181c4794a45` |
 
-Each id is the image's address on `images.unsplash.com`. The licence was read from Unsplash's search with the
+Each id is the image's address on `images.unsplash.com`. The license was read from Unsplash's search with the
 free-photos filter, which leaves out Unsplash+ images (those are served from `plus.unsplash.com`). The single
 photo pages have not been opened one by one; do that before the site is published anywhere.
 

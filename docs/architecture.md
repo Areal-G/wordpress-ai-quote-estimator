@@ -167,8 +167,34 @@ logged on the lead.
 
 ## Theme
 
-`alder-finch` is a block theme: `theme.json` holds the colours, type scale, spacing and fonts (self-hosted Bricolage
+`alder-finch` is a block theme: `theme.json` holds the colors, type scale, spacing and fonts (self-hosted Bricolage
 Grotesque and Inter). Templates and patterns build the pages; custom blocks written in React add what core blocks
 cannot: price tiers, process steps, a project gallery, an FAQ that prints `FAQPage` structured data, a trust strip and
 the header's services menu. The theme prints `HomeAndConstructionBusiness`, `Service` and `BreadcrumbList` structured
 data.
+
+### One place for each fact
+
+- **Business details** (name, phone, email, address, hours, project lead) live in `inc/class-business.php`. The
+  header, footer, About page and structured data all read them there, and a site can change them with the
+  `alder_finch_business_details` filter.
+- **Tier prices** come from the plugin's price book when the plugin is active, so a price changed in **Estimates ›
+  Price book** shows on the service pages, the home cards and the structured data at once. The theme's own figures
+  are the fallback for a site without the plugin, and `alder_finch_tier_prices` can change them. A Price tiers block
+  is linked to a price book entry by its **Prices** setting; a block left on "Typed in" keeps its own figures.
+- **Money** goes through `AlderFinch\Theme\Money`, which hands the work to the plugin's formatter when it is there.
+
+### Header and footer links
+
+The header is one server-rendered block, not `core/navigation`, because the Services mega menu holds photos, live
+prices and the estimate card, and the phone menu needs its own focus handling. So the owner can still change the
+menu, the page links after Services come from a Navigation menu titled "Main menu" when the site has one
+(Appearance › Editor › Navigation), and from the theme's list when it does not. The links also pass through
+`alder_finch_menu_pages`, and the footer's columns through `alder_finch_footer_columns`.
+
+### Head tags and SEO plugins
+
+The theme prints the meta description, the JSON-LD graph, Open Graph and X card tags, and the theme mark as the tab
+icon until a Site Icon is set. That keeps a fresh install complete without a plugin. When Yoast SEO, Rank Math or
+SEOPress is active, that plugin prints the same tags, so the theme prints none of the description, graph or share
+tags, and a page never carries two of each. The `alder_finch_print_seo_tags` filter overrides the check either way.
