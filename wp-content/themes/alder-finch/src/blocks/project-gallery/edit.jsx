@@ -22,7 +22,8 @@ import { __, sprintf } from '@wordpress/i18n';
  * Internal dependencies
  */
 import ItemActions from '../../shared/item-actions';
-import { moveItem, updateItem, withoutItem } from '../../shared/items';
+import { updateItem } from '../../shared/items';
+import useItemList from '../../shared/use-item-list';
 
 const ALLOWED_TYPES = ['image'];
 
@@ -44,13 +45,13 @@ export function fromMedia(media) {
 /**
  * The preview URL of an item: its theme photo, or the attachment URL kept for the editor.
  *
- * @param {Object} item      A gallery item.
- * @param {Object} catalogue Theme photo keys and URLs, from the editor settings.
+ * @param {Object} item    A gallery item.
+ * @param {Object} catalog Theme photo keys and URLs, from the editor settings.
  * @return {string} URL, or an empty string.
  */
-export function previewUrl(item, catalogue) {
+export function previewUrl(item, catalog) {
 	if (item.image) {
-		return catalogue[item.image] ?? '';
+		return catalog[item.image] ?? '';
 	}
 	return item.url ?? '';
 }
@@ -65,19 +66,21 @@ export function previewUrl(item, catalogue) {
  */
 export default function Edit({ attributes, setAttributes }) {
 	const { layout, priority, items } = attributes;
-	const catalogue = useSelect(
+	const catalog = useSelect(
 		(select) =>
 			select(blockEditorStore).getSettings().alderFinchImages ?? {},
 		[]
 	);
-	const blockProps = useBlockProps({
-		className: `wp-block-alder-finch-project-gallery--${layout}`,
-	});
 	const setItems = (next) => setAttributes({ items: next });
 	const nameOf = (item, index) =>
 		item.title ||
 		/* translators: %d: position of the project. */
 		sprintf(__('Project %d', 'alder-finch'), index + 1);
+	const list = useItemList(items, setItems, { nameOf, newItem: {} });
+	const blockProps = useBlockProps({
+		ref: list.canvasRef,
+		className: `wp-block-alder-finch-project-gallery--${layout}`,
+	});
 
 	return (
 		<>
@@ -120,101 +123,129 @@ export default function Edit({ attributes, setAttributes }) {
 						onChange={(value) => setAttributes({ priority: value })}
 					/>
 				</PanelBody>
-				{items.map((item, index) => (
-					<PanelBody
-						key={index}
-						title={nameOf(item, index)}
-						initialOpen={false}
-					>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('Title', 'alder-finch')}
-							value={item.title ?? ''}
-							onChange={(title) =>
-								setItems(updateItem(items, index, { title }))
-							}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('Line under the title', 'alder-finch')}
-							help={__(
-								'For example: Kitchen · 7 weeks · $40k–60k',
-								'alder-finch'
-							)}
-							value={item.meta ?? ''}
-							onChange={(meta) =>
-								setItems(updateItem(items, index, { meta }))
-							}
-						/>
-						<TextControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('Photo description', 'alder-finch')}
-							help={__(
-								'What the photo shows, for people who cannot see it.',
-								'alder-finch'
-							)}
-							value={item.alt ?? ''}
-							onChange={(alt) =>
-								setItems(updateItem(items, index, { alt }))
-							}
-						/>
-						{layout === 'mosaic' && (
-							<ToggleControl
-								__nextHasNoMarginBottom
-								label={__('Span two columns', 'alder-finch')}
-								checked={!!item.wide}
-								onChange={(wide) =>
-									setItems(updateItem(items, index, { wide }))
-								}
-							/>
-						)}
-						<MediaUploadCheck>
-							<MediaUpload
-								allowedTypes={ALLOWED_TYPES}
-								value={item.id}
-								onSelect={(media) =>
-									setItems(
-										updateItem(
-											items,
-											index,
-											fromMedia(media)
+				<div ref={list.containerRef}>
+					{items.map((item, index) => (
+						<div key={list.keys[index]} {...list.rowProps(index)}>
+							<PanelBody
+								title={nameOf(item, index)}
+								initialOpen={false}
+							>
+								<TextControl
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+									label={__('Title', 'alder-finch')}
+									value={item.title ?? ''}
+									onChange={(title) =>
+										setItems(
+											updateItem(items, index, { title })
 										)
-									)
-								}
-								render={({ open }) => (
-									<Button variant="secondary" onClick={open}>
-										{__('Replace photo', 'alder-finch')}
-									</Button>
+									}
+								/>
+								<TextControl
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+									label={__(
+										'Line under the title',
+										'alder-finch'
+									)}
+									help={__(
+										'For example: Kitchen · 7 weeks · $40k–$60k',
+										'alder-finch'
+									)}
+									value={item.meta ?? ''}
+									onChange={(meta) =>
+										setItems(
+											updateItem(items, index, { meta })
+										)
+									}
+								/>
+								<TextControl
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+									label={__(
+										'Photo description',
+										'alder-finch'
+									)}
+									help={__(
+										'What the photo shows, for people who cannot see it.',
+										'alder-finch'
+									)}
+									value={item.alt ?? ''}
+									onChange={(alt) =>
+										setItems(
+											updateItem(items, index, { alt })
+										)
+									}
+								/>
+								{layout === 'mosaic' && (
+									<ToggleControl
+										__nextHasNoMarginBottom
+										label={__(
+											'Span two columns',
+											'alder-finch'
+										)}
+										checked={!!item.wide}
+										onChange={(wide) =>
+											setItems(
+												updateItem(items, index, {
+													wide,
+												})
+											)
+										}
+									/>
 								)}
-							/>
-						</MediaUploadCheck>
-						<ItemActions
-							index={index}
-							count={items.length}
-							label={nameOf(item, index)}
-							onMove={(to) =>
-								setItems(moveItem(items, index, to))
-							}
-							onDelete={() => setItems(withoutItem(items, index))}
-						/>
-					</PanelBody>
-				))}
+								<MediaUploadCheck>
+									<MediaUpload
+										allowedTypes={ALLOWED_TYPES}
+										value={item.id}
+										onSelect={(media) =>
+											setItems(
+												updateItem(
+													items,
+													index,
+													fromMedia(media)
+												)
+											)
+										}
+										render={({ open }) => (
+											<Button
+												variant="secondary"
+												onClick={open}
+											>
+												{__(
+													'Replace photo',
+													'alder-finch'
+												)}
+											</Button>
+										)}
+									/>
+								</MediaUploadCheck>
+								<ItemActions
+									index={index}
+									count={items.length}
+									label={nameOf(item, index)}
+									onMove={(to, action) =>
+										list.move(index, to, action)
+									}
+									onDelete={() => list.remove(index)}
+								/>
+							</PanelBody>
+						</div>
+					))}
+				</div>
 			</InspectorControls>
 			<div {...blockProps}>
 				{items.map((item, index) => (
 					<figure
-						key={index}
+						key={list.keys[index]}
 						className={`wp-block-alder-finch-project-gallery__item${
 							layout === 'mosaic' && item.wide ? ' is-wide' : ''
 						}`}
 					>
-						{previewUrl(item, catalogue) ? (
+						{previewUrl(item, catalog) ? (
 							<img
 								className="wp-block-alder-finch-project-gallery__image"
-								src={previewUrl(item, catalogue)}
+								src={previewUrl(item, catalog)}
 								alt={item.alt ?? ''}
 							/>
 						) : (
@@ -238,18 +269,19 @@ export default function Edit({ attributes, setAttributes }) {
 					<MediaUpload
 						allowedTypes={ALLOWED_TYPES}
 						onSelect={(media) =>
-							setItems([
-								...items,
-								{
-									title: media.title ?? '',
-									meta: '',
-									wide: false,
-									...fromMedia(media),
-								},
-							])
+							list.add({
+								title: media.title ?? '',
+								meta: '',
+								wide: false,
+								...fromMedia(media),
+							})
 						}
 						render={({ open }) => (
-							<Button variant="secondary" onClick={open}>
+							<Button
+								variant="secondary"
+								data-af-add
+								onClick={open}
+							>
 								{__('Add a project', 'alder-finch')}
 							</Button>
 						)}

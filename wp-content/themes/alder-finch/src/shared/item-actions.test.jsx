@@ -44,7 +44,7 @@ describe('item actions', () => {
 			screen.getByRole('button', { name: 'Move down: Refresh' })
 		);
 
-		expect(onMove).toHaveBeenCalledWith(2);
+		expect(onMove).toHaveBeenCalledWith(2, 'down');
 	});
 
 	it('cannot move the first item up or the last item down', async () => {

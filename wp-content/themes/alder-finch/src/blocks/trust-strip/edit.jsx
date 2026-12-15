@@ -14,13 +14,15 @@ import { __, sprintf } from '@wordpress/i18n';
  */
 import Icon from '../../shared/icon';
 import ItemActions from '../../shared/item-actions';
-import { moveItem, updateItem, withoutItem } from '../../shared/items';
+import { updateItem } from '../../shared/items';
+import useItemList from '../../shared/use-item-list';
 
 export const ICON_CHOICES = [
 	{ value: 'calendar', label: __('Calendar', 'alder-finch') },
 	{ value: 'shield', label: __('Shield', 'alder-finch') },
 	{ value: 'person', label: __('Person', 'alder-finch') },
 	{ value: 'home', label: __('House', 'alder-finch') },
+	{ value: 'building', label: __('Building', 'alder-finch') },
 	{ value: 'check', label: __('Tick', 'alder-finch') },
 	{ value: 'phone', label: __('Phone', 'alder-finch') },
 	{ value: 'pin', label: __('Map pin', 'alder-finch') },
@@ -38,59 +40,69 @@ const NEW_ITEM = { icon: 'check', title: '', text: '' };
  */
 export default function Edit({ attributes, setAttributes }) {
 	const { items } = attributes;
-	const blockProps = useBlockProps();
 	const setItems = (next) => setAttributes({ items: next });
 	const nameOf = (item, index) =>
 		item.title ||
 		/* translators: %d: position of the promise in the list. */
 		sprintf(__('Promise %d', 'alder-finch'), index + 1);
+	const fieldName = (label, index) =>
+		/* translators: 1: position of the promise. 2: field, for example "title". */
+		sprintf(__('Promise %1$d %2$s', 'alder-finch'), index + 1, label);
+	const list = useItemList(items, setItems, { nameOf, newItem: NEW_ITEM });
+	const blockProps = useBlockProps({ ref: list.canvasRef });
 
 	return (
 		<>
 			<InspectorControls>
-				{items.map((item, index) => (
-					<PanelBody
-						key={index}
-						title={nameOf(item, index)}
-						initialOpen={false}
-					>
-						<SelectControl
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-							label={__('Icon', 'alder-finch')}
-							value={item.icon}
-							options={ICON_CHOICES}
-							onChange={(icon) =>
-								setItems(updateItem(items, index, { icon }))
-							}
-						/>
-						<ItemActions
-							index={index}
-							count={items.length}
-							label={nameOf(item, index)}
-							onMove={(to) =>
-								setItems(moveItem(items, index, to))
-							}
-							onDelete={() => setItems(withoutItem(items, index))}
-						/>
-					</PanelBody>
-				))}
+				<div ref={list.containerRef}>
+					{items.map((item, index) => (
+						<div key={list.keys[index]} {...list.rowProps(index)}>
+							<PanelBody
+								title={nameOf(item, index)}
+								initialOpen={false}
+							>
+								<SelectControl
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+									label={__('Icon', 'alder-finch')}
+									value={item.icon}
+									options={ICON_CHOICES}
+									onChange={(icon) =>
+										setItems(
+											updateItem(items, index, { icon })
+										)
+									}
+								/>
+								<ItemActions
+									index={index}
+									count={items.length}
+									label={nameOf(item, index)}
+									onMove={(to, action) =>
+										list.move(index, to, action)
+									}
+									onDelete={() => list.remove(index)}
+								/>
+							</PanelBody>
+						</div>
+					))}
+				</div>
 			</InspectorControls>
 			<div {...blockProps}>
 				<ul className="wp-block-alder-finch-trust-strip__list">
 					{items.map((item, index) => (
 						<li
-							key={index}
+							key={list.keys[index]}
 							className="wp-block-alder-finch-trust-strip__item"
+							{...list.rowProps(index)}
 						>
 							<Icon name={item.icon} />
 							<span>
 								<RichText
 									tagName="strong"
 									className="wp-block-alder-finch-trust-strip__title"
-									aria-label={__(
-										'Promise title',
-										'alder-finch'
+									aria-label={fieldName(
+										__('title', 'alder-finch'),
+										index
 									)}
 									placeholder={__(
 										'One fixed price',
@@ -110,9 +122,9 @@ export default function Edit({ attributes, setAttributes }) {
 								<RichText
 									tagName="span"
 									className="wp-block-alder-finch-trust-strip__text"
-									aria-label={__(
-										'Promise detail',
-										'alder-finch'
+									aria-label={fieldName(
+										__('detail', 'alder-finch'),
+										index
 									)}
 									placeholder={__(
 										'Agreed before work starts',
@@ -135,7 +147,8 @@ export default function Edit({ attributes, setAttributes }) {
 				</ul>
 				<Button
 					variant="secondary"
-					onClick={() => setItems([...items, { ...NEW_ITEM }])}
+					data-af-add
+					onClick={() => list.add()}
 				>
 					{__('Add a promise', 'alder-finch')}
 				</Button>

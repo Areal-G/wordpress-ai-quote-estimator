@@ -13,7 +13,8 @@ import { __, sprintf } from '@wordpress/i18n';
  * Internal dependencies
  */
 import ItemActions from '../../shared/item-actions';
-import { moveItem, updateItem, withoutItem } from '../../shared/items';
+import { updateItem } from '../../shared/items';
+import useItemList from '../../shared/use-item-list';
 
 const NEW_ITEM = { question: '', answer: '' };
 
@@ -27,12 +28,13 @@ const NEW_ITEM = { question: '', answer: '' };
  */
 export default function Edit({ attributes, setAttributes }) {
 	const { openFirst, items } = attributes;
-	const blockProps = useBlockProps();
 	const setItems = (next) => setAttributes({ items: next });
-	const nameOf = (item, index) =>
-		item.question ||
+	const numbered = (index) =>
 		/* translators: %d: position of the question. */
 		sprintf(__('Question %d', 'alder-finch'), index + 1);
+	const nameOf = (item, index) => item.question || numbered(index);
+	const list = useItemList(items, setItems, { nameOf, newItem: NEW_ITEM });
+	const blockProps = useBlockProps({ ref: list.canvasRef });
 
 	return (
 		<>
@@ -51,31 +53,39 @@ export default function Edit({ attributes, setAttributes }) {
 					title={__('Order', 'alder-finch')}
 					initialOpen={false}
 				>
-					{items.map((item, index) => (
-						<div key={index} className="alder-finch-editor-row">
-							<p>{nameOf(item, index)}</p>
-							<ItemActions
-								index={index}
-								count={items.length}
-								label={nameOf(item, index)}
-								onMove={(to) =>
-									setItems(moveItem(items, index, to))
-								}
-								onDelete={() =>
-									setItems(withoutItem(items, index))
-								}
-							/>
-						</div>
-					))}
+					<div ref={list.containerRef}>
+						{items.map((item, index) => (
+							<div
+								key={list.keys[index]}
+								className="alder-finch-editor-row"
+								{...list.rowProps(index)}
+							>
+								<p>{nameOf(item, index)}</p>
+								<ItemActions
+									index={index}
+									count={items.length}
+									label={nameOf(item, index)}
+									onMove={(to, action) =>
+										list.move(index, to, action)
+									}
+									onDelete={() => list.remove(index)}
+								/>
+							</div>
+						))}
+					</div>
 				</PanelBody>
 			</InspectorControls>
 			<div {...blockProps}>
 				{items.map((item, index) => (
-					<div key={index} className="wp-block-alder-finch-faq__item">
+					<div
+						key={list.keys[index]}
+						className="wp-block-alder-finch-faq__item"
+						{...list.rowProps(index)}
+					>
 						<RichText
 							tagName="p"
 							className="wp-block-alder-finch-faq__question"
-							aria-label={__('Question', 'alder-finch')}
+							aria-label={numbered(index)}
 							placeholder={__(
 								'Do you handle permits?',
 								'alder-finch'
@@ -90,7 +100,11 @@ export default function Edit({ attributes, setAttributes }) {
 						<RichText
 							tagName="div"
 							className="wp-block-alder-finch-faq__answer"
-							aria-label={__('Answer', 'alder-finch')}
+							aria-label={sprintf(
+								/* translators: %d: position of the question. */
+								__('Answer %d', 'alder-finch'),
+								index + 1
+							)}
 							placeholder={__(
 								'Yes. We apply for every permit the job needs…',
 								'alder-finch'
@@ -109,7 +123,8 @@ export default function Edit({ attributes, setAttributes }) {
 				))}
 				<Button
 					variant="secondary"
-					onClick={() => setItems([...items, { ...NEW_ITEM }])}
+					data-af-add
+					onClick={() => list.add()}
 				>
 					{__('Add a question', 'alder-finch')}
 				</Button>

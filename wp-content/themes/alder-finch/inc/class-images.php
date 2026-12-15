@@ -90,7 +90,7 @@ final class Images {
 	 *
 	 * @return array<string, string>
 	 */
-	public static function catalogue(): array {
+	public static function catalog(): array {
 		$files = glob( get_theme_file_path( self::FOLDER . '/*-*.webp' ) );
 		$keys  = array();
 		foreach ( false === $files ? array() : $files as $file ) {
@@ -99,23 +99,23 @@ final class Images {
 			}
 		}
 
-		$catalogue = array();
+		$catalog = array();
 		foreach ( array_keys( $keys ) as $key ) {
-			$catalogue[ $key ] = self::url( $key );
+			$catalog[ $key ] = self::url( $key );
 		}
-		ksort( $catalogue );
+		ksort( $catalog );
 
-		return $catalogue;
+		return $catalog;
 	}
 
 	/**
-	 * Adds the photo catalogue to the block editor's settings, where the gallery block reads it.
+	 * Adds the photo catalog to the block editor's settings, where the gallery block reads it.
 	 *
 	 * @param array<string, mixed> $settings Block editor settings.
 	 * @return array<string, mixed>
 	 */
 	public static function editor_settings( array $settings ): array {
-		$settings['alderFinchImages'] = self::catalogue();
+		$settings['alderFinchImages'] = self::catalog();
 
 		return $settings;
 	}

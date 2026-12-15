@@ -35,8 +35,11 @@ describe('questions editor', () => {
 		renderEdit();
 
 		expect(
-			screen.getAllByRole('textbox', { name: 'Question' })
-		).toHaveLength(2);
+			screen.getByRole('textbox', { name: 'Question 1' })
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('textbox', { name: 'Answer 2' })
+		).toBeInTheDocument();
 		expect(screen.getByText('Yes, every one.')).toBeInTheDocument();
 	});
 
