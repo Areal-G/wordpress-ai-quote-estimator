@@ -58,10 +58,70 @@ final class PriceBookTest extends Test_Case {
 		$this->assertContains( 'demolition.kitchen', $book->keys() );
 	}
 
-	public function test_a_broken_stored_price_book_falls_back_to_the_bundled_one(): void {
+	public function test_a_broken_saved_book_falls_back_to_the_last_good_one_and_says_so(): void {
+		$book = Price_Book::load()->with_totals( 15, 500 );
+		$book->save();
+		$this->assertFalse( Price_Book::is_damaged() );
+
 		update_option( Price_Book::OPTION, array( 'items' => 'broken' ) );
 
+		$this->assertTrue( Price_Book::is_damaged() );
+		$this->assertSame( 15, Price_Book::load()->management_percent(), 'The last good book, not the bundled one.' );
+		$this->assertSame( array( 'items' => 'broken' ), get_option( Price_Book::OPTION ), 'The broken book is kept for the owner to see.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		( new \AlderFinch\Estimates\Admin\Admin( Plugin::instance() ) )->price_book_notice();
+		$notice = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'The saved price book can’t be read.', $notice );
+		$this->assertStringContainsString( 'last price book that was saved without problems', $notice );
+	}
+
+	public function test_without_a_good_copy_the_bundled_book_is_used_and_the_notice_says_so(): void {
+		delete_option( Price_Book::LAST_VALID_OPTION );
+		update_option( Price_Book::OPTION, array( 'items' => 'broken' ) );
+
+		$this->assertTrue( Price_Book::is_damaged() );
 		$this->assertSame( Price_Book::bundled()->keys(), Price_Book::load()->keys() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		( new \AlderFinch\Estimates\Admin\Admin( Plugin::instance() ) )->price_book_notice();
+		$this->assertStringContainsString( 'came with the plugin', (string) ob_get_clean() );
+	}
+
+	public function test_a_readable_book_shows_no_notice(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		( new \AlderFinch\Estimates\Admin\Admin( Plugin::instance() ) )->price_book_notice();
+
+		$this->assertSame( '', (string) ob_get_clean() );
+	}
+
+	public function test_the_book_is_read_once_per_request_until_it_changes(): void {
+		$reads   = 0;
+		$counter = static function ( mixed $value ) use ( &$reads ): mixed {
+			++$reads;
+			return $value;
+		};
+		Price_Book::flush();
+		add_filter( 'option_' . Price_Book::OPTION, $counter );
+
+		Price_Book::load();
+		Price_Book::load();
+		Plugin::instance()->price_book();
+		$this->assertSame( 1, $reads );
+
+		// update_option() reads the old value itself; only the plugin's own reads count here.
+		remove_filter( 'option_' . Price_Book::OPTION, $counter );
+		Price_Book::load()->with_totals( 20, 100 )->save();
+		add_filter( 'option_' . Price_Book::OPTION, $counter );
+
+		$this->assertSame( 20, Price_Book::load()->management_percent() );
+		$this->assertSame( 2, $reads );
+
+		remove_filter( 'option_' . Price_Book::OPTION, $counter );
 	}
 
 	public function test_a_valid_item_passes(): void {

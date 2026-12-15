@@ -70,6 +70,9 @@ final class Plugin {
 		add_filter( 'wp_privacy_personal_data_erasers', array( $this, 'register_privacy_eraser' ) );
 		add_action( 'admin_init', array( $this, 'add_privacy_policy_content' ) );
 		add_filter( 'pre_update_option_' . Settings::OPTION, array( $this->settings(), 'store_secrets' ) );
+		add_action( 'add_option_' . Price_Book::OPTION, array( Price_Book::class, 'saved' ), 10, 2 );
+		add_action( 'update_option_' . Price_Book::OPTION, array( Price_Book::class, 'saved' ), 10, 2 );
+		add_action( 'delete_option_' . Price_Book::OPTION, array( Price_Book::class, 'flush' ) );
 
 		if ( is_admin() ) {
 			( new Admin( $this ) )->register();

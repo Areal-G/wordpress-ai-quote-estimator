@@ -28,9 +28,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Price_Book {
 
-	public const OPTION   = 'af_estimates_price_book';
-	public const UNITS    = array( 'each', 'lin_ft', 'sq_ft' );
-	public const ROUNDING = array( 1, 10, 50, 100, 500, 1000 );
+	public const OPTION            = 'af_estimates_price_book';
+	public const LAST_VALID_OPTION = 'af_estimates_price_book_last_valid';
+	public const UNITS             = array( 'each', 'lin_ft', 'sq_ft' );
+	public const ROUNDING          = array( 1, 10, 50, 100, 500, 1000 );
 
 	/**
 	 * Items keyed by their key.
@@ -61,6 +62,20 @@ final class Price_Book {
 	private int $round_to;
 
 	/**
+	 * The book load() returned in this request, until the option changes.
+	 *
+	 * @var Price_Book|null
+	 */
+	private static ?Price_Book $loaded = null;
+
+	/**
+	 * Whether the saved book could not be read in this request, so load() used a fallback.
+	 *
+	 * @var bool
+	 */
+	private static bool $damaged = false;
+
+	/**
 	 * Creates a price book.
 	 *
 	 * @param list<Item>                 $items              Items.
@@ -81,20 +96,61 @@ final class Price_Book {
 	}
 
 	/**
-	 * The price book saved by the owner, or the bundled one when nothing usable is saved.
+	 * The price book saved by the owner. Read once per request; the copy is dropped whenever the option changes.
+	 *
+	 * A saved book that no longer passes the checks (edited in the database, or cut short by a failed write) is never
+	 * replaced silently: estimates use the last book that did pass, or the bundled one if there is none, and
+	 * is_damaged() tells the admin screens to say so.
 	 */
 	public static function load(): self {
-		$stored = get_option( self::OPTION );
-
-		if ( is_array( $stored ) ) {
-			$book = self::from_array( $stored );
-
-			if ( null !== $book ) {
-				return $book;
-			}
+		if ( null !== self::$loaded ) {
+			return self::$loaded;
 		}
 
-		return self::bundled();
+		$stored        = get_option( self::OPTION );
+		$book          = is_array( $stored ) ? self::from_array( $stored ) : null;
+		self::$damaged = null === $book && false !== $stored;
+
+		if ( null === $book ) {
+			$last = get_option( self::LAST_VALID_OPTION );
+			$book = ( is_array( $last ) ? self::from_array( $last ) : null ) ?? self::bundled();
+		}
+
+		self::$loaded = $book;
+
+		return $book;
+	}
+
+	/**
+	 * Whether the saved price book could not be read, so estimates use a fallback.
+	 */
+	public static function is_damaged(): bool {
+		self::load();
+
+		return self::$damaged;
+	}
+
+	/**
+	 * Hooked to changes of the price book option: forgets the loaded copy and keeps a copy of each valid book, the
+	 * fallback for a later damaged one.
+	 *
+	 * @param mixed $old_value Previous value, or the option name when the option was added.
+	 * @param mixed $value     New value.
+	 */
+	public static function saved( mixed $old_value = null, mixed $value = null ): void {
+		self::flush();
+
+		if ( is_array( $value ) && null !== self::from_array( $value ) ) {
+			update_option( self::LAST_VALID_OPTION, $value, false );
+		}
+	}
+
+	/**
+	 * Forgets the loaded copy, so the next load() reads the option again.
+	 */
+	public static function flush(): void {
+		self::$loaded  = null;
+		self::$damaged = false;
 	}
 
 	/**

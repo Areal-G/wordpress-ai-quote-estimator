@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace AlderFinch\Estimates\Admin;
 
 use AlderFinch\Estimates\Plugin;
+use AlderFinch\Estimates\Pricing\Price_Book;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -64,6 +65,7 @@ final class Admin {
 		);
 		add_action( 'admin_init', array( $settings, 'register_setting' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_style' ) );
+		add_action( 'admin_notices', array( $this, 'price_book_notice' ) );
 
 		$lead->register();
 		$settings->register();
@@ -107,6 +109,28 @@ final class Admin {
 
 		add_action( 'load-' . $this->hooks[0], array( $leads, 'load' ) );
 		add_action( 'load-' . $this->hooks[2], array( $price_book, 'load' ) );
+	}
+
+	/**
+	 * Warns the plugin's admins, on every admin screen, when the saved price book can't be read and estimates are
+	 * using a fallback.
+	 */
+	public function price_book_notice(): void {
+		if ( ! current_user_can( self::CAPABILITY ) || ! Price_Book::is_damaged() ) {
+			return;
+		}
+
+		$fallback = is_array( get_option( Price_Book::LAST_VALID_OPTION ) )
+			? __( 'Estimates are using the last price book that was saved without problems.', 'af-estimates' )
+			: __( 'Estimates are using the price book that came with the plugin.', 'af-estimates' );
+
+		printf(
+			'<div class="notice notice-error"><p><strong>%1$s</strong> %2$s <a href="%3$s">%4$s</a></p></div>',
+			esc_html__( 'The saved price book can’t be read.', 'af-estimates' ),
+			esc_html( $fallback ),
+			esc_url( self::url( self::PRICE_BOOK ) ),
+			esc_html__( 'Open the price book and save it to fix this.', 'af-estimates' )
+		);
 	}
 
 	/**

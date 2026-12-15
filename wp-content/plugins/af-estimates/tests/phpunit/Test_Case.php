@@ -84,6 +84,8 @@ abstract class Test_Case extends \WP_UnitTestCase {
 		// Webhook hosts resolve to a public address without asking DNS; tests that need another answer replace it.
 		add_filter( 'af_estimates_webhook_host_ips', static fn(): array => array( '93.184.215.14' ) );
 
+		// The database is rolled back between tests without the option hooks, so the loaded copy is dropped too.
+		Price_Book::flush();
 		update_option( Price_Book::OPTION, Price_Book::bundled()->to_array(), false );
 		update_option(
 			Settings::OPTION,
