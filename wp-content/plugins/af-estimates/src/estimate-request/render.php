@@ -95,7 +95,6 @@ $af_hints      = method_exists( Labels::class, 'finish_hints' ) // @phpstan-igno
 
 $af_client_config = array(
 	'restUrl'        => esc_url_raw( (string) ( $af_config['rest_url'] ?? '' ) ),
-	'nonce'          => (string) ( $af_config['nonce'] ?? '' ),
 	'bookingUrl'     => esc_url_raw( (string) ( $af_config['booking_url'] ?? '' ) ),
 	'homeUrl'        => home_url( '/' ),
 	'phone'          => (string) ( $af_config['phone'] ?? '' ),
@@ -109,6 +108,11 @@ $af_client_config = array(
 	'finish'         => array_map( 'strval', array_keys( $af_finishes ) ),
 	'headingLevel'   => $af_level,
 );
+
+// Only signed-in users get a nonce: a page cache must never hand a visitor someone's expired one.
+if ( '' !== (string) ( $af_config['nonce'] ?? '' ) ) {
+	$af_client_config['nonce'] = (string) $af_config['nonce'];
+}
 
 $af_wrapper = get_block_wrapper_attributes(
 	array(

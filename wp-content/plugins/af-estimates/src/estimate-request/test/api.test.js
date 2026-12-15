@@ -33,9 +33,7 @@ describe('the estimate API calls', () => {
 			restUrl: 'https://site/wp-json/af-estimates/v1/estimates',
 		}).requestEstimate({});
 
-		expect(fetch.mock.calls[0][1].headers).not.toHaveProperty(
-			'X-WP-Nonce'
-		);
+		expect(fetch.mock.calls[0][1].headers).not.toHaveProperty('X-WP-Nonce');
 		expect(fetch.mock.calls[0][1].headers).toMatchObject({
 			'Content-Type': 'application/json',
 		});
