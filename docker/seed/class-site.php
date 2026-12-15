@@ -252,7 +252,7 @@ final class Site {
 				'Anthropic receives your project details and ZIP code, never your name, email address or phone number.',
 			),
 			'What we do with your details' => array(
-				'We use them to send you the estimate, to call or email you about your project and to book a site visit. Your request is also passed to the system we use to keep track of enquiries. We never sell your details or use them for advertising.',
+				'We use them to send you the estimate, to call or email you about your project and to book a site visit. Your request is also passed to the system we use to keep track of inquiries. We never sell your details or use them for advertising.',
 			),
 			'How long we keep them'        => array(
 				'Estimate requests are deleted 12 months after they arrive, unless we are working on your project.',
