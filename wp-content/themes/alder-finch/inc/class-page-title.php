@@ -64,7 +64,7 @@ final class Page_Title {
 	 */
 	public static function has_h1( array $blocks ): bool {
 		foreach ( $blocks as $block ) {
-			if ( 'core/heading' === ( $block['blockName'] ?? null ) && 1 === ( $block['attrs']['level'] ?? 2 ) ) {
+			if ( self::renders_h1( $block ) ) {
 				return true;
 			}
 
@@ -75,5 +75,24 @@ final class Page_Title {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether one block prints the page's H1: a level-1 heading, or the full estimate request form, whose title is an
+	 * H1 unless the editor picked another level.
+	 *
+	 * @param array<string, mixed> $block Parsed block.
+	 */
+	private static function renders_h1( array $block ): bool {
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+
+		switch ( $block['blockName'] ?? null ) {
+			case 'core/heading':
+				return 1 === ( $attrs['level'] ?? 2 );
+			case 'af-estimates/estimate-request':
+				return 'compact' !== ( $attrs['variant'] ?? 'full' ) && 1 === ( $attrs['headingLevel'] ?? 1 );
+			default:
+				return false;
+		}
 	}
 }

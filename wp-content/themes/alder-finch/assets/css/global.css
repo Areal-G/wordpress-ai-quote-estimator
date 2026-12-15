@@ -945,13 +945,13 @@ a.af-link-strong {
 	padding-block-end: var(--wp--preset--spacing--90);
 }
 
-.af-prose-page .wp-block-post-content :where(h2) {
+.af-prose-page .wp-block-post-content > :where(h2) {
 	margin-block: var(--wp--preset--spacing--70) var(--wp--preset--spacing--30);
 	font-size: var(--wp--preset--font-size--large);
 	line-height: 1.25;
 }
 
-.af-prose-page .wp-block-post-content :where(h3) {
+.af-prose-page .wp-block-post-content > :where(h3) {
 	margin-block: var(--wp--preset--spacing--60) var(--wp--preset--spacing--20);
 	font-size: var(--wp--preset--font-size--medium);
 }
