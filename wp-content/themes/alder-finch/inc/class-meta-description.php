@@ -43,6 +43,10 @@ final class Meta_Description {
 	 * Prints the tag when the page has a description.
 	 */
 	public static function print_tag(): void {
+		if ( ! Social_Meta::theme_prints_tags() ) {
+			return;
+		}
+
 		$description = self::current();
 		if ( '' !== $description ) {
 			printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $description ) );
