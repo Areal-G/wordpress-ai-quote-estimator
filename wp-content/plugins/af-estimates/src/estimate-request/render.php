@@ -214,7 +214,7 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 			<p class="af-estimate__lead" data-af-lead><?php esc_html_e( "Write it the way you'd explain it to a friend. The more you say, the tighter your range.", 'af-estimates' ); ?></p>
 		</div>
 
-		<div class="af-estimate__body" data-af-body>
+		<div class="af-estimate__body">
 			<div class="af-estimate__notice-area" data-af-notice></div>
 
 			<div class="af-estimate__summary" data-af-summary tabindex="-1" hidden></div>
@@ -359,7 +359,6 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 
 			<div class="af-estimate__working" data-af-working hidden></div>
 			<div class="af-estimate__result" data-af-result hidden></div>
-			<p class="af-estimate__sr-only" aria-live="polite" data-af-live></p>
 		</div>
 
 		<?php if ( $af_show_aside ) : ?>
@@ -380,4 +379,6 @@ $af_error = static function ( string $field ) use ( $af_id ): void {
 			</aside>
 		<?php endif; ?>
 	</div>
+	<?php /* Outside the parts marked busy while the estimate is worked out, so each progress step is read out. */ ?>
+	<p class="af-estimate__sr-only" aria-live="polite" data-af-live></p>
 </div>

@@ -38,7 +38,7 @@ const errorFor = (control) => {
 };
 
 describe('the server markup', () => {
-	it('turns off browser validation in favour of the block’s own', () => {
+	it('turns off browser validation in favor of the block’s own', () => {
 		mountFullForm();
 		expect(document.querySelector('form')).toHaveAttribute('novalidate');
 	});
@@ -70,7 +70,7 @@ describe('checking the form before sending', () => {
 		const consent = screen.getByRole('checkbox');
 		expect(consent).toHaveAttribute('aria-invalid', 'true');
 		expect(errorFor(consent)).toHaveTextContent(
-			'Tick the box so we can send your description to our estimating assistant.'
+			'Check the box so we can send your description to our estimating assistant.'
 		);
 		expect(errorFor(screen.getByLabelText('Email'))).toHaveTextContent(
 			'Enter an email address like name@example.com.'
@@ -100,6 +100,21 @@ describe('checking the form before sending', () => {
 			})
 		);
 		expect(screen.getByLabelText('ZIP code')).toHaveFocus();
+	});
+
+	it('brings the summary into view before focusing the first field', async () => {
+		stubFetch();
+		const user = userEvent.setup();
+		mountFullForm();
+		const summary = document.querySelector('[data-af-summary]');
+		const scrolled = vi.spyOn(summary, 'scrollIntoView');
+
+		await submit(user);
+
+		expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+		expect(
+			screen.getByRole('radio', { name: 'Kitchen' }).closest('fieldset')
+		).toContainElement(document.activeElement);
 	});
 
 	it('clears a message once the field is fixed, without flagging untouched fields again', async () => {
@@ -187,7 +202,7 @@ describe('keeping what was typed', () => {
 });
 
 describe('sending the request', () => {
-	it('posts the request with the nonce and shows progress while it waits', async () => {
+	it('posts the request without a nonce for visitors and shows progress while it waits', async () => {
 		let answer;
 		const fetch = stubFetch(
 			new Promise((resolve) => {
@@ -203,10 +218,10 @@ describe('sending the request', () => {
 			REST_URL,
 			expect.objectContaining({
 				method: 'POST',
-				headers: expect.objectContaining({
-					'X-WP-Nonce': 'nonce-for-tests',
+				headers: {
+					Accept: 'application/json',
 					'Content-Type': 'application/json',
-				}),
+				},
 			})
 		);
 		expect(sentBody(fetch)).toEqual({
@@ -224,10 +239,17 @@ describe('sending the request', () => {
 		});
 
 		expect(root.dataset.afView).toBe('working');
-		expect(document.querySelector('[data-af-body]')).toHaveAttribute(
+		expect(document.querySelector('[data-af-result]')).toHaveAttribute(
 			'aria-busy',
 			'true'
 		);
+		// The progress is announced from outside anything marked busy, which
+		// screen readers may keep quiet until it is done.
+		expect(
+			document
+				.querySelector('[data-af-live]')
+				.closest('[aria-busy="true"]')
+		).toBeNull();
 		expect(
 			screen.getByRole('heading', { name: 'Pricing your kitchen…' })
 		).toHaveFocus();
@@ -239,7 +261,7 @@ describe('sending the request', () => {
 		await screen.findByRole('heading', {
 			name: 'Your kitchen estimate, Jordan',
 		});
-		expect(document.querySelector('[data-af-body]')).toHaveAttribute(
+		expect(document.querySelector('[data-af-result]')).toHaveAttribute(
 			'aria-busy',
 			'false'
 		);
@@ -385,6 +407,12 @@ describe('answers other than an estimate', () => {
 			expect(
 				within(card).getByRole('link', { name: 'Back to the site' })
 			).toHaveAttribute('href', 'https://site/');
+			expect(
+				within(card).getByRole('link', { name: 'Call (253) 555-0142' })
+			).toHaveAttribute('href', 'tel:2535550142');
+			expect(
+				document.querySelector('[aria-current="step"]')
+			).toHaveTextContent('2 Request received');
 			expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
 				'Thanks, Jordan'
 			);
@@ -458,6 +486,30 @@ describe('errors and limits', () => {
 				name: 'Your kitchen estimate, Jordan',
 			})
 		).toHaveFocus();
+		vi.useRealTimers();
+	});
+
+	it('rests the send button until the time the limit card gives', async () => {
+		// Fake timers that still tick, so the queries' own polling keeps running.
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		stubFetch(reply(429, RATE_LIMITED));
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		mountFullForm();
+		await fillForm(user);
+		await submit(user);
+		await screen.findByRole('heading', {
+			name: "That's 5 estimates in an hour.",
+		});
+
+		const button = screen.getByRole('button', {
+			name: 'Get my price range',
+		});
+		const wait = RATE_LIMITED.data.retry_after * 1000;
+		expect(button).toBeDisabled();
+		vi.advanceTimersByTime(wait - 1000);
+		expect(button).toBeDisabled();
+		vi.advanceTimersByTime(2000);
+		expect(button).toBeEnabled();
 		vi.useRealTimers();
 	});
 
