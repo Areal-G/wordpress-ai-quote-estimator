@@ -1,0 +1,18 @@
+# The plugin's PHPUnit tests, at level 6: typed parameters and returns are checked, while the arrays the tests build
+# by hand to feed the code are not held to level 8's exact shapes. The code itself, the theme's tests included, is
+# analysed at level 8 by phpstan.neon.dist. `composer analyse` runs both.
+parameters:
+	level: 6
+	paths:
+		- wp-content/plugins/af-estimates/tests
+	excludePaths:
+		analyse:
+			- wp-content/plugins/af-estimates/tests/fixtures/*
+	bootstrapFiles:
+		- wp-content/plugins/af-estimates/tests/phpstan-bootstrap.php
+	scanDirectories:
+		- wp-content/plugins/af-estimates/includes
+		- vendor/wp-phpunit/wp-phpunit/includes
+		- vendor/yoast/phpunit-polyfills/src
+	treatPhpDocTypesAsCertain: false
+	tmpDir: .cache/phpstan-tests
