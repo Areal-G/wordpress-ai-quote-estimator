@@ -8,9 +8,9 @@
 const TIMEOUT_MS = 90000;
 
 /**
- * @param {string} url   Route URL.
- * @param {Object} body  JSON body.
- * @param {string} nonce WordPress REST nonce.
+ * @param {string} url     Route URL.
+ * @param {Object} body    JSON body.
+ * @param {string} [nonce] WordPress REST nonce, printed only for signed-in users.
  * @return {Promise<{status: number, data: Object|null}>} HTTP status and parsed body.
  * @throws {Error} When the request never got an answer (offline, timed out).
  */
@@ -18,10 +18,12 @@ async function postJson(url, body, nonce) {
 	const response = await window.fetch(url, {
 		method: 'POST',
 		credentials: 'same-origin',
+		// Visitors who aren't signed in get no nonce, so a cached page never
+		// carries an expired one; the server checks their requests' origin instead.
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			'X-WP-Nonce': nonce,
+			...(nonce ? { 'X-WP-Nonce': nonce } : {}),
 		},
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -49,7 +51,7 @@ async function postJson(url, body, nonce) {
 /**
  * The routes for one block, bound to its configuration.
  *
- * @param {{restUrl: string, nonce: string}} config Route base URL and nonce.
+ * @param {{restUrl: string, nonce?: string}} config Route base URL, and the nonce for signed-in users.
  * @return {EstimateApi} API calls.
  */
 export function createEstimateApi({ restUrl, nonce }) {
