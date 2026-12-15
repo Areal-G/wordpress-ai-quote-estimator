@@ -36,6 +36,40 @@ final class Business_Test extends TestCase {
 	}
 
 	/**
+	 * Code that applies the filter to an empty array, as the estimates plugin does for details its owner left
+	 * empty, gets the theme's details; a later callback still wins.
+	 */
+	public function test_filter_starts_from_the_theme_details(): void {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The constant holds alder_finch_business_details.
+		$details = apply_filters( Business::FILTER, array() );
+		$this->assertIsArray( $details );
+		$this->assertSame( '(253) 555-0142', $details['phone'] );
+		$this->assertSame( 'Alder & Finch Renovation', $details['name'] );
+		$this->assertSame( 'hello@alderfinch.example', $details['email'] );
+
+		$filter = static fn( array $details ): array => array_merge( $details, array( 'phone' => '(206) 555-0199' ) );
+		add_filter( Business::FILTER, $filter );
+
+		try {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- As above.
+			$changed = apply_filters( Business::FILTER, array() );
+			$this->assertIsArray( $changed );
+			$this->assertSame( '(206) 555-0199', $changed['phone'] );
+			$this->assertSame( 'Alder & Finch Renovation', $changed['name'] );
+		} finally {
+			remove_filter( Business::FILTER, $filter );
+		}
+	}
+
+	/**
+	 * The estimates plugin, which reads the filter with nothing to start from, shows the theme's phone and email.
+	 */
+	public function test_estimates_plugin_reads_the_theme_details(): void {
+		$this->assertSame( '(253) 555-0142', \AlderFinch\Estimates\Settings::business_detail( 'phone' ) );
+		$this->assertSame( 'hello@alderfinch.example', \AlderFinch\Estimates\Settings::business_detail( 'email' ) );
+	}
+
+	/**
 	 * A site changes its details with the filter; a value of the wrong type keeps the default.
 	 */
 	public function test_filter(): void {

@@ -47,6 +47,7 @@ final class Theme {
 		add_filter( 'render_block_core/post-title', array( Page_Title::class, 'filter_post_title' ), 10, 2 );
 		add_filter( 'body_class', array( Page_Title::class, 'filter_body_class' ) );
 
+		Business::register();
 		( new Structured_Data() )->register();
 		Meta_Description::register();
 		Social_Meta::register();
