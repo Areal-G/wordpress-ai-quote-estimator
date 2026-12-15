@@ -2,9 +2,9 @@
 /**
  * Site header.
  *
- * Full: a dark strip with the facts people check (area, licence, hours, phone), then the bar with the logo,
+ * Full: a dark strip with the facts people check (area, license, hours, phone), then the bar with the logo,
  * the main menu and the estimate button. Services is a real button that opens a panel of service cards; on
- * phones a menu button opens a panel with every link. view.js adds the keyboard, hover and scroll behaviour;
+ * phones a menu button opens a panel with every link. view.js adds the keyboard, hover and scroll behavior;
  * without it the Services panel still opens on hover and focus.
  *
  * Focused: only the logo and the phone number, for the estimate page.
@@ -35,11 +35,17 @@ if ( 'focused' === ( $attributes['variant'] ?? 'full' ) ) :
 			<div class="af-header__inner af-header__bar-inner">
 				<a class="af-header__logo" href="<?php echo esc_url( $alder_finch_home ); ?>" rel="home">
 					<?php echo wp_kses( Icons::svg( 'logo', 30, 'af-mark' ), $alder_finch_icons ); ?>
-					<span class="af-header__wordmark"><?php echo esc_html( Business::SHORT_NAME ); ?></span>
+					<span class="af-header__wordmark"><?php echo esc_html( Business::short_name() ); ?></span>
 				</a>
 				<p class="af-header__talk">
-					<?php esc_html_e( 'Rather talk?', 'alder-finch' ); ?>
-					<a href="<?php echo esc_url( Business::phone_href() ); ?>"><?php echo esc_html( Business::PHONE ); ?></a>
+					<span class="af-header__talk-text"><?php esc_html_e( 'Rather talk?', 'alder-finch' ); ?></span>
+					<a class="af-header__talk-call" href="<?php echo esc_url( Business::phone_href() ); ?>">
+						<?php echo wp_kses( Icons::svg( 'phone', 18 ), $alder_finch_icons ); ?>
+						<span class="af-header__talk-number">
+							<span class="screen-reader-text"><?php esc_html_e( 'Call', 'alder-finch' ); ?></span>
+							<?php echo esc_html( Business::phone() ); ?>
+						</span>
+					</a>
 				</p>
 			</div>
 		</div>
@@ -48,7 +54,8 @@ if ( 'focused' === ( $attributes['variant'] ?? 'full' ) ) :
 	return;
 endif;
 
-$alder_finch_services = Services::all();
+$alder_finch_services     = Services::all();
+$alder_finch_service_page = Navigation::is_service_page();
 ?>
 <header <?php echo wp_kses_data( get_block_wrapper_attributes( array( 'class' => 'af-header' ) ) ); ?> data-af-header>
 	<div class="af-header__strip" data-af-strip>
@@ -58,12 +65,12 @@ $alder_finch_services = Services::all();
 				<?php echo esc_html( Business::area_label() ); ?>
 			</p>
 			<ul class="af-header__facts">
-				<li><?php echo esc_html( Business::licence_label() ); ?></li>
+				<li><?php echo esc_html( Business::license_label() ); ?></li>
 				<li><?php echo esc_html( Business::hours_label() ); ?></li>
 				<li>
 					<a class="af-header__strip-phone" href="<?php echo esc_url( Business::phone_href() ); ?>">
 						<?php echo wp_kses( Icons::svg( 'phone', 15 ), $alder_finch_icons ); ?>
-						<?php echo esc_html( Business::PHONE ); ?>
+						<?php echo esc_html( Business::phone() ); ?>
 					</a>
 				</li>
 			</ul>
@@ -75,7 +82,7 @@ $alder_finch_services = Services::all();
 			<a class="af-header__logo" href="<?php echo esc_url( $alder_finch_home ); ?>" rel="home">
 				<?php echo wp_kses( Icons::svg( 'logo', 40, 'af-mark' ), $alder_finch_icons ); ?>
 				<span class="af-header__wordmark">
-					<?php echo esc_html( Business::SHORT_NAME ); ?>
+					<?php echo esc_html( Business::short_name() ); ?>
 					<span class="af-header__tagline"><?php esc_html_e( 'Renovation', 'alder-finch' ); ?></span>
 				</span>
 			</a>
@@ -83,7 +90,7 @@ $alder_finch_services = Services::all();
 			<nav class="af-header__nav" aria-label="<?php esc_attr_e( 'Main', 'alder-finch' ); ?>">
 				<ul class="af-header__menu">
 					<li class="af-header__services" data-af-services>
-						<button type="button" class="af-header__link<?php echo Navigation::is_service_page() ? ' is-current' : ''; ?>" aria-expanded="false" aria-controls="af-services-panel" data-af-services-toggle>
+						<button type="button" class="af-header__link"<?php echo $alder_finch_service_page ? ' aria-current="true"' : ''; ?> aria-expanded="false" aria-controls="af-services-panel" data-af-services-toggle>
 							<?php esc_html_e( 'Services', 'alder-finch' ); ?>
 							<?php echo wp_kses( Icons::svg( 'chevron', 12 ), $alder_finch_icons ); ?>
 						</button>
@@ -140,7 +147,7 @@ $alder_finch_services = Services::all();
 					<span class="screen-reader-text">
 						<?php
 						/* translators: %s: phone number. */
-						echo esc_html( sprintf( __( 'Call %s', 'alder-finch' ), Business::PHONE ) );
+						echo esc_html( sprintf( __( 'Call %s', 'alder-finch' ), Business::phone() ) );
 						?>
 					</span>
 				</a>
@@ -161,8 +168,8 @@ $alder_finch_services = Services::all();
 
 	<div class="af-header__panel" id="af-phone-menu" hidden data-af-menu-panel>
 		<nav class="af-header__panel-nav" aria-label="<?php esc_attr_e( 'Main', 'alder-finch' ); ?>">
-			<p class="af-header__panel-label"><?php esc_html_e( 'Services', 'alder-finch' ); ?></p>
-			<ul class="af-header__panel-services">
+			<p class="af-header__panel-label" id="af-phone-menu-services"><?php esc_html_e( 'Services', 'alder-finch' ); ?></p>
+			<ul class="af-header__panel-services" aria-labelledby="af-phone-menu-services">
 				<?php foreach ( $alder_finch_services as $alder_finch_service ) : ?>
 					<li>
 						<a href="<?php echo esc_url( home_url( $alder_finch_service['path'] ) ); ?>"<?php echo Navigation::current_attribute( $alder_finch_service['path'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute string. ?>>
@@ -189,10 +196,10 @@ $alder_finch_services = Services::all();
 				<?php echo wp_kses( Icons::svg( 'phone', 16 ), $alder_finch_icons ); ?>
 				<?php
 				/* translators: %s: phone number. */
-				echo esc_html( sprintf( __( 'Call %s', 'alder-finch' ), Business::PHONE ) );
+				echo esc_html( sprintf( __( 'Call %s', 'alder-finch' ), Business::phone() ) );
 				?>
 			</a>
-			<p class="af-header__panel-note"><?php echo esc_html( Business::hours_label() . ' · ' . __( 'Washington general contractor', 'alder-finch' ) ); ?></p>
+			<p class="af-header__panel-note"><?php echo esc_html( Business::hours_label() . ' · ' . Business::license_label() ); ?></p>
 		</div>
 	</div>
 </header>

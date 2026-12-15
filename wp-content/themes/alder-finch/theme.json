@@ -122,7 +122,9 @@
 			},
 			"focus": {
 				"width": "3px",
-				"offset": "2px"
+				"offset": "2px",
+				"color": "var(--wp--preset--color--brass-ink)",
+				"color-on-dark": "var(--wp--preset--color--brass)"
 			},
 			"transition": "180ms ease"
 		},
@@ -443,9 +445,9 @@
 						"color": "var(--wp--custom--color--spruce-strong)"
 					}
 				},
-				":focus": {
+				":focus-visible": {
 					"outline": {
-						"color": "var:preset|color|brass",
+						"color": "var(--af-focus-color)",
 						"offset": "2px",
 						"style": "solid",
 						"width": "3px"
