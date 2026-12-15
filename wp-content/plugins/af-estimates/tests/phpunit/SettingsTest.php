@@ -67,14 +67,62 @@ final class SettingsTest extends Test_Case {
 	public function test_secret_box_refuses_changed_or_foreign_text(): void {
 		$box    = Secret_Box::from_site_salts();
 		$secret = $box->encrypt( self::API_KEY );
-		$bytes  = (string) base64_decode( $secret, true );
+		$bytes  = (string) base64_decode( substr( $secret, strlen( Secret_Box::PREFIX ) ), true );
 
 		$bytes[ strlen( $bytes ) - 1 ] = chr( ord( $bytes[ strlen( $bytes ) - 1 ] ) ^ 1 );
 
-		$this->assertNull( $box->decrypt( base64_encode( $bytes ) ) );
+		$this->assertNull( $box->decrypt( Secret_Box::PREFIX . base64_encode( $bytes ) ) );
 		$this->assertNull( ( new Secret_Box( 'other salts' ) )->decrypt( $secret ) );
 		$this->assertNull( $box->decrypt( 'not base64 !' ) );
 		$this->assertNull( $box->decrypt( '' ) );
+	}
+
+	public function test_new_values_use_the_keyed_derivation_and_old_ones_stay_readable(): void {
+		$box     = new Secret_Box( 'site salts' );
+		$current = $box->encrypt( self::API_KEY );
+
+		// A value from version 1: no prefix, key = unkeyed BLAKE2b of the context and the salts.
+		$nonce  = str_repeat( "\1", SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
+		$key    = sodium_crypto_generichash( 'af-estimates|api-key|v1site salts', '', SODIUM_CRYPTO_SECRETBOX_KEYBYTES );
+		$legacy = base64_encode( $nonce . sodium_crypto_secretbox( self::API_KEY, $nonce, $key ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Builds a stored value.
+
+		$this->assertStringStartsWith( 'v2:', $current );
+		$this->assertSame( self::API_KEY, $box->decrypt( $current ) );
+		$this->assertSame( self::API_KEY, $box->decrypt( $legacy ) );
+		$this->assertNull( $box->decrypt( Secret_Box::PREFIX . $legacy ), 'A version 1 value is not read with the new key.' );
+	}
+
+	/**
+	 * Constant values and whether the salts count as set in wp-config.php.
+	 *
+	 * @return array<string, array{0: array<string, string>, 1: bool}>
+	 */
+	public function salts_provider(): array {
+		$all = array(
+			'AUTH_KEY'         => 'a',
+			'AUTH_SALT'        => 'b',
+			'SECURE_AUTH_KEY'  => 'c',
+			'SECURE_AUTH_SALT' => 'd',
+		);
+
+		return array(
+			'all set'       => array( $all, true ),
+			'one missing'   => array( array_diff_key( $all, array( 'SECURE_AUTH_SALT' => true ) ), false ),
+			'one empty'     => array( array( 'AUTH_SALT' => '' ) + $all, false ),
+			'sample phrase' => array( array( 'AUTH_KEY' => 'put your unique phrase here' ) + $all, false ),
+		);
+	}
+
+	/**
+	 * The settings page warns unless all four keys and salts are in wp-config.php.
+	 *
+	 * @dataProvider salts_provider
+	 *
+	 * @param array<string, string> $constants Defined constants.
+	 * @param bool                  $expected  Whether the salts count as set.
+	 */
+	public function test_salts_count_only_when_all_four_are_set_in_config( array $constants, bool $expected ): void {
+		$this->assertSame( $expected, Secret_Box::salts_in_config( static fn( string $name ): ?string => $constants[ $name ] ?? null ) );
 	}
 
 	public function test_the_api_key_is_stored_encrypted(): void {
