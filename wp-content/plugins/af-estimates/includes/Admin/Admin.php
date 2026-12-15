@@ -159,21 +159,32 @@ final class Admin {
 	/**
 	 * URL of an admin-post.php action with its nonce.
 	 *
-	 * @param string                    $action Action name, also the nonce action.
-	 * @param array<string, string|int> $args   Extra query arguments.
+	 * @param string                    $action       Action name.
+	 * @param array<string, string|int> $args         Extra query arguments.
+	 * @param string                    $nonce_action Nonce action, when it is not the action name (a lead's actions are tied
+	 *                                                to the lead).
 	 */
-	public static function action_url( string $action, array $args = array() ): string {
-		return wp_nonce_url( add_query_arg( array_merge( array( 'action' => $action ), $args ), admin_url( 'admin-post.php' ) ), $action );
+	public static function action_url( string $action, array $args = array(), string $nonce_action = '' ): string {
+		return wp_nonce_url( add_query_arg( array_merge( array( 'action' => $action ), $args ), admin_url( 'admin-post.php' ) ), '' !== $nonce_action ? $nonce_action : $action );
 	}
 
 	/**
-	 * Stops the request unless the user may manage estimates and the nonce matches.
+	 * Stops the request unless the user may manage estimates, the nonce matches and, for anything that changes data,
+	 * the request is a POST.
 	 *
 	 * @param string $nonce_action Nonce action.
+	 * @param bool   $changes_data Whether the handler changes data; downloads pass false.
+	 * @param string $capability   Capability the handler needs.
 	 */
-	public static function authorize( string $nonce_action ): void {
-		if ( ! current_user_can( self::CAPABILITY ) ) {
+	public static function authorize( string $nonce_action, bool $changes_data = true, string $capability = self::CAPABILITY ): void {
+		if ( ! current_user_can( $capability ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage estimates.', 'af-estimates' ), '', array( 'response' => 403 ) );
+		}
+
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+
+		if ( $changes_data && 'POST' !== $method ) {
+			wp_die( esc_html__( 'Send this from the button on the page.', 'af-estimates' ), '', array( 'response' => 405 ) );
 		}
 
 		check_admin_referer( $nonce_action );

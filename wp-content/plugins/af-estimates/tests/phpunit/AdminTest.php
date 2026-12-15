@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Estimates\Tests;
 
+use AlderFinch\Estimates\Admin\Admin;
 use AlderFinch\Estimates\Admin\Lead_Actions;
 use AlderFinch\Estimates\Admin\Lead_Page;
 use AlderFinch\Estimates\Admin\Lead_Stats;
@@ -32,19 +33,19 @@ use AlderFinch\Estimates\Pricing\Price_Book;
 final class AdminTest extends Test_Case {
 
 	/**
-	 * Every handler, with its nonce action and the object that runs it.
+	 * Every handler, with its nonce action, whether that nonce is tied to the lead, and the object that runs it.
 	 *
-	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 * @return array<string, array{0: string, 1: string, 2: string, 3?: bool}>
 	 */
 	public function handler_provider(): array {
 		return array(
-			'save lead'       => array( Lead_Actions::class, 'save', Lead_Actions::SAVE ),
-			'mark contacted'  => array( Lead_Actions::class, 'mark_contacted', Lead_Actions::CONTACTED ),
-			'queue resend'    => array( Lead_Actions::class, 'queue_resend', Lead_Actions::QUEUE_RESEND ),
-			'resend now'      => array( Lead_Actions::class, 'resend_now', Lead_Actions::RESEND_NOW ),
-			'delete lead'     => array( Lead_Actions::class, 'delete', Lead_Actions::DELETE ),
+			'save lead'       => array( Lead_Actions::class, 'save', Lead_Actions::SAVE, true ),
+			'mark contacted'  => array( Lead_Actions::class, 'mark_contacted', Lead_Actions::CONTACTED, true ),
+			'queue resend'    => array( Lead_Actions::class, 'queue_resend', Lead_Actions::QUEUE_RESEND, true ),
+			'resend now'      => array( Lead_Actions::class, 'resend_now', Lead_Actions::RESEND_NOW, true ),
+			'delete lead'     => array( Lead_Actions::class, 'delete', Lead_Actions::DELETE, true ),
 			'export leads'    => array( Lead_Actions::class, 'export_csv', Lead_Actions::EXPORT_CSV ),
-			'export person'   => array( Lead_Actions::class, 'export_person', Lead_Actions::EXPORT_DATA ),
+			'export person'   => array( Lead_Actions::class, 'export_person', Lead_Actions::EXPORT_DATA, true ),
 			'test lead'       => array( Settings_Page::class, 'send_test_lead', Settings_Page::TEST_LEAD ),
 			'save item'       => array( Price_Book_Page::class, 'save_item', Price_Book_Page::SAVE_ITEM ),
 			'delete item'     => array( Price_Book_Page::class, 'delete_item', Price_Book_Page::DELETE_ITEM ),
@@ -56,18 +57,25 @@ final class AdminTest extends Test_Case {
 	}
 
 	/**
-	 * Runs a handler and expects it to stop with wp_die().
+	 * Runs a handler for a lead and expects it to stop with wp_die().
 	 *
 	 * @param string $handler_class Handler class.
-	 * @param string $method Method.
+	 * @param string $method        Method.
+	 * @param string $nonce         Nonce action.
+	 * @param bool   $bound         Whether the nonce is tied to the lead.
+	 * @param string $suffix        Added to the nonce action, to send a wrong nonce.
 	 */
-	private function expect_die( string $handler_class, string $method ): void {
+	private function expect_die( string $handler_class, string $method, string $nonce, bool $bound, string $suffix = '' ): void {
 		$lead = $this->make_lead();
 
-		$_REQUEST['lead']   = (string) $lead['id'];
-		$_POST['lead']      = (string) $lead['id'];
-		$_REQUEST['action'] = 'mark_contacted';
-		$_POST['status']    = 'won';
+		$this->post(
+			( $bound ? Lead_Actions::nonce_action( $nonce, $lead['id'] ) : $nonce ) . $suffix,
+			self::price_item() + array(
+				'lead'   => (string) $lead['id'],
+				'action' => 'mark_contacted',
+				'status' => 'won',
+			)
+		);
 
 		try {
 			( new $handler_class( Plugin::instance() ) )->$method();
@@ -88,12 +96,12 @@ final class AdminTest extends Test_Case {
 	 * @param string $handler_class Handler class.
 	 * @param string $method Method.
 	 * @param string $nonce  Nonce action.
+	 * @param bool   $bound  Whether the nonce is tied to the lead.
 	 */
-	public function test_handlers_need_the_capability( string $handler_class, string $method, string $nonce ): void {
+	public function test_handlers_need_the_capability( string $handler_class, string $method, string $nonce, bool $bound = false ): void {
 		$this->log_in( 'editor' );
-		$this->post( $nonce, self::price_item() );
 
-		$this->expect_die( $handler_class, $method );
+		$this->expect_die( $handler_class, $method, $nonce, $bound );
 	}
 
 	/**
@@ -104,12 +112,12 @@ final class AdminTest extends Test_Case {
 	 * @param string $handler_class Handler class.
 	 * @param string $method Method.
 	 * @param string $nonce  Nonce action.
+	 * @param bool   $bound  Whether the nonce is tied to the lead.
 	 */
-	public function test_handlers_need_their_nonce( string $handler_class, string $method, string $nonce ): void {
+	public function test_handlers_need_their_nonce( string $handler_class, string $method, string $nonce, bool $bound = false ): void {
 		$this->log_in();
-		$this->post( $nonce . '_other', self::price_item() );
 
-		$this->expect_die( $handler_class, $method );
+		$this->expect_die( $handler_class, $method, $nonce, $bound, '_other' );
 	}
 
 	/**
@@ -149,7 +157,7 @@ final class AdminTest extends Test_Case {
 		$this->log_in();
 		$lead = $this->make_lead();
 		$this->post(
-			Lead_Actions::SAVE,
+			Lead_Actions::nonce_action( Lead_Actions::SAVE, $lead['id'] ),
 			array(
 				'lead'   => (string) $lead['id'],
 				'status' => 'contacted',
@@ -176,7 +184,7 @@ final class AdminTest extends Test_Case {
 		$this->log_in();
 		$lead = $this->make_lead();
 		$this->post(
-			Lead_Actions::SAVE,
+			Lead_Actions::nonce_action( Lead_Actions::SAVE, $lead['id'] ),
 			array(
 				'lead'   => (string) $lead['id'],
 				'status' => 'archived',
@@ -192,11 +200,11 @@ final class AdminTest extends Test_Case {
 		$this->log_in();
 		$lead = $this->make_lead();
 
-		$this->post( Lead_Actions::CONTACTED, array( 'lead' => (string) $lead['id'] ) );
+		$this->post( Lead_Actions::nonce_action( Lead_Actions::CONTACTED, $lead['id'] ), array( 'lead' => (string) $lead['id'] ) );
 		$this->run_handler( array( new Lead_Actions( Plugin::instance() ), 'mark_contacted' ) );
 		$this->assertSame( 'contacted', ( new Lead_Repository() )->find( $lead['id'] )['status'] ?? null );
 
-		$this->post( Lead_Actions::DELETE, array( 'lead' => (string) $lead['id'] ) );
+		$this->post( Lead_Actions::nonce_action( Lead_Actions::DELETE, $lead['id'] ), array( 'lead' => (string) $lead['id'] ) );
 		$this->run_handler( array( new Lead_Actions( Plugin::instance() ), 'delete' ) );
 		$this->assertNull( ( new Lead_Repository() )->find( $lead['id'] ) );
 		$this->assertSame( array(), ( new Event_Repository() )->for_lead( $lead['id'] ) );
@@ -205,7 +213,7 @@ final class AdminTest extends Test_Case {
 	public function test_resend_now_adds_an_attempt(): void {
 		$this->log_in();
 		$lead = $this->make_lead( array( 'webhook_status' => 'failed' ) );
-		$this->post( Lead_Actions::RESEND_NOW, array( 'lead' => (string) $lead['id'] ) );
+		$this->post( Lead_Actions::nonce_action( Lead_Actions::RESEND_NOW, $lead['id'] ), array( 'lead' => (string) $lead['id'] ) );
 
 		$this->run_handler( array( new Lead_Actions( Plugin::instance() ), 'resend_now' ) );
 
@@ -360,6 +368,95 @@ final class AdminTest extends Test_Case {
 		$this->assertSame( 1, $counts['won'] );
 		$this->assertSame( 1, $counts['not_a_job'] );
 		$this->assertSame( 0, $counts['contacted'] );
+	}
+
+	public function test_a_nonce_for_one_lead_does_not_act_on_another(): void {
+		$this->log_in();
+		$first  = $this->make_lead();
+		$second = $this->make_lead( array( 'name' => 'Priya Natarajan' ) );
+		$this->post( Lead_Actions::nonce_action( Lead_Actions::DELETE, $first['id'] ), array( 'lead' => (string) $second['id'] ) );
+
+		try {
+			( new Lead_Actions( Plugin::instance() ) )->delete();
+			$this->fail( 'The other lead was deleted.' );
+		} catch ( \WPDieException $die ) {
+			$this->assertNotNull( ( new Lead_Repository() )->find( $second['id'] ) );
+		}
+	}
+
+	public function test_lead_changes_need_a_post(): void {
+		$this->log_in();
+		$lead = $this->make_lead();
+		$this->post( Lead_Actions::nonce_action( Lead_Actions::CONTACTED, $lead['id'] ), array( 'lead' => (string) $lead['id'] ) );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+
+		try {
+			( new Lead_Actions( Plugin::instance() ) )->mark_contacted();
+			$this->fail( 'A GET request changed the lead.' );
+		} catch ( \WPDieException $die ) {
+			$this->assertSame( 'new', ( new Lead_Repository() )->find( $lead['id'] )['status'] ?? null );
+		}
+	}
+
+	public function test_a_posted_search_or_filter_comes_back_as_a_list_address(): void {
+		$this->log_in();
+		$this->post(
+			Leads_Page::BULK_NONCE,
+			array(
+				'status'        => 'won',
+				'project_type'  => 'bathroom',
+				's'             => 'Zhang',
+				'filter_action' => 'Filter',
+				'action'        => '-1',
+			)
+		);
+
+		$location = $this->run_handler( array( new Leads_Page( Plugin::instance() ), 'load' ) );
+
+		$this->assertSame(
+			Admin::url(
+				Admin::LEADS_PAGE,
+				array(
+					'status'       => 'won',
+					'project_type' => 'bathroom',
+					's'            => 'Zhang',
+				)
+			),
+			$location
+		);
+	}
+
+	public function test_a_get_request_to_the_list_changes_nothing(): void {
+		$this->log_in();
+		$lead                      = $this->make_lead();
+		$_GET                      = array(
+			'action'   => 'delete',
+			'lead'     => array( (string) $lead['id'] ),
+			'_wpnonce' => wp_create_nonce( Leads_Page::BULK_NONCE ),
+		);
+		$_REQUEST                  = $_GET;
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+
+		( new Leads_Page( Plugin::instance() ) )->load();
+
+		$this->assertNotNull( ( new Lead_Repository() )->find( $lead['id'] ) );
+	}
+
+	public function test_row_actions_name_their_lead_and_post(): void {
+		$this->log_in();
+		set_current_screen( 'toplevel_page_af-estimates' );
+		$lead = $this->make_lead();
+		$_GET = array( 'page' => 'af-estimates' );
+
+		ob_start();
+		( new Leads_Page( Plugin::instance() ) )->render();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( '<form method="post" class="af-leads-form"', $html );
+		$this->assertStringContainsString( '<form method="post" id="af-row-action"', $html );
+		$this->assertMatchesRegularExpression( '/<button type="submit" form="af-row-action" class="button-link" formaction="[^"]*action=' . Lead_Actions::CONTACTED . '&#038;lead=' . $lead['id'] . '&#038;_wpnonce=[0-9a-f]+">Mark contacted<span class="screen-reader-text"> Jordan Reyes ' . $lead['reference'] . '<\/span><\/button>/', $html );
+		$this->assertStringContainsString( 'View<span class="screen-reader-text"> Jordan Reyes ' . $lead['reference'] . '</span>', $html );
+		$this->assertStringNotContainsString( 'action=' . Lead_Actions::CONTACTED . '&#038;lead=' . $lead['id'] . '&#038;_wpnonce=' . wp_create_nonce( Lead_Actions::CONTACTED ), $html, 'The nonce is the lead’s own.' );
 	}
 
 	public function test_the_leads_page_shows_cards_views_filters_and_export(): void {

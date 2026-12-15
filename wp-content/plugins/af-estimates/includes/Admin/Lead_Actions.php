@@ -69,9 +69,7 @@ final class Lead_Actions {
 	 * Saves the status and notes from the lead page.
 	 */
 	public function save(): void {
-		Admin::authorize( self::SAVE );
-
-		$lead   = $this->requested_lead();
+		$lead   = $this->authorized_lead( self::SAVE );
 		$status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in Admin::authorize().
 		$notes  = isset( $_POST['notes'] ) ? sanitize_textarea_field( wp_unslash( $_POST['notes'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in Admin::authorize().
 
@@ -97,9 +95,7 @@ final class Lead_Actions {
 	 * The "Mark contacted" row action.
 	 */
 	public function mark_contacted(): void {
-		Admin::authorize( self::CONTACTED );
-
-		$lead = $this->requested_lead();
+		$lead = $this->authorized_lead( self::CONTACTED );
 		$this->set_status( $lead, 'contacted' );
 
 		/* translators: %s: visitor's name. */
@@ -111,9 +107,7 @@ final class Lead_Actions {
 	 * The "Resend" row action: schedules a fresh send.
 	 */
 	public function queue_resend(): void {
-		Admin::authorize( self::QUEUE_RESEND );
-
-		$lead = $this->requested_lead();
+		$lead = $this->authorized_lead( self::QUEUE_RESEND );
 
 		if ( 'not_a_job' === $lead['status'] ) {
 			Notices::add( esc_html__( 'Leads marked “Not a job” are not sent to the webhook.', 'af-estimates' ), 'error' );
@@ -130,9 +124,7 @@ final class Lead_Actions {
 	 * The "Resend now" button on the lead page: sends and reports the answer.
 	 */
 	public function resend_now(): void {
-		Admin::authorize( self::RESEND_NOW );
-
-		$lead   = $this->requested_lead();
+		$lead   = $this->authorized_lead( self::RESEND_NOW );
 		$result = 'not_a_job' === $lead['status'] ? null : $this->plugin->webhooks()->resend_now( $lead['id'] );
 
 		if ( null === $result ) {
@@ -151,9 +143,7 @@ final class Lead_Actions {
 	 * Deletes a lead after the confirmation screen.
 	 */
 	public function delete(): void {
-		Admin::authorize( self::DELETE );
-
-		$lead = $this->requested_lead();
+		$lead = $this->authorized_lead( self::DELETE );
 		$this->plugin->leads()->delete( array( $lead['id'] ) );
 
 		/* translators: %s: visitor's name. */
@@ -165,7 +155,7 @@ final class Lead_Actions {
 	 * Downloads the leads that match the list's filters as CSV.
 	 */
 	public function export_csv(): void {
-		Admin::authorize( self::EXPORT_CSV );
+		Admin::authorize( self::EXPORT_CSV, false );
 
 		Csv::download( 'leads-' . wp_date( 'Y-m-d' ) . '.csv', $this->leads_csv( Leads_List_Table::query_from_request() ) );
 	}
@@ -235,9 +225,7 @@ final class Lead_Actions {
 	 * Downloads every lead from the lead's email address as JSON, with the same fields as the personal data export.
 	 */
 	public function export_person(): void {
-		Admin::authorize( self::EXPORT_DATA );
-
-		$lead    = $this->requested_lead();
+		$lead    = $this->authorized_lead( self::EXPORT_DATA, false );
 		$privacy = $this->plugin->privacy();
 		$export  = array();
 
@@ -312,12 +300,27 @@ final class Lead_Actions {
 	}
 
 	/**
-	 * The lead named in the request, or a 404 page.
+	 * The nonce action for one lead's action, so a nonce taken from one lead's page can't act on another lead.
 	 *
+	 * @param string $action  One of the class constants.
+	 * @param int    $lead_id Lead id.
+	 */
+	public static function nonce_action( string $action, int $lead_id ): string {
+		return $action . '_' . $lead_id;
+	}
+
+	/**
+	 * Checks the user, the method and the lead's own nonce, then returns the lead, or a 404 page.
+	 *
+	 * @param string $action       One of the class constants.
+	 * @param bool   $changes_data Whether the action changes data (POST only).
 	 * @return Lead
 	 */
-	private function requested_lead(): array {
-		$id   = isset( $_REQUEST['lead'] ) ? absint( $_REQUEST['lead'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Checked in Admin::authorize().
+	private function authorized_lead( string $action, bool $changes_data = true ): array {
+		$id = isset( $_REQUEST['lead'] ) ? absint( $_REQUEST['lead'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The nonce is checked next, for this id.
+
+		Admin::authorize( self::nonce_action( $action, $id ), $changes_data );
+
 		$lead = $this->plugin->leads()->find( $id );
 
 		if ( null === $lead ) {

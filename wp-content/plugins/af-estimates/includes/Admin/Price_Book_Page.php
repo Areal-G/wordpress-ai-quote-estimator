@@ -37,6 +37,11 @@ final class Price_Book_Page {
 	public const MAX_UPLOAD_BYTES = 512000;
 
 	/**
+	 * User meta holding a refused form's messages and values until the page draws it again.
+	 */
+	public const FORM_META = 'af_estimates_price_book_form';
+
+	/**
 	 * The plugin's services.
 	 *
 	 * @var Plugin
@@ -74,33 +79,37 @@ final class Price_Book_Page {
 	}
 
 	/**
-	 * Registers the CSV download.
+	 * Registers the form handlers on admin-post.php.
 	 */
 	public function register(): void {
+		add_action( 'admin_post_' . self::SAVE_ITEM, array( $this, 'save_item' ) );
+		add_action( 'admin_post_' . self::DELETE_ITEM, array( $this, 'delete_item' ) );
+		add_action( 'admin_post_' . self::SAVE_TOTALS, array( $this, 'save_totals' ) );
+		add_action( 'admin_post_' . self::IMPORT_CSV, array( $this, 'import_csv' ) );
 		add_action( 'admin_post_' . self::EXPORT_CSV, array( $this, 'export_csv' ) );
 	}
 
 	/**
-	 * Runs before the page is drawn: handles a posted form.
+	 * Runs before the page is drawn: picks up the messages and values of a form that was just refused, so it is drawn
+	 * again as it was sent.
 	 */
 	public function load(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Each handler checks its own nonce.
-		$action = isset( $_POST['af_action'] ) ? sanitize_key( wp_unslash( $_POST['af_action'] ) ) : '';
+		$user_id = get_current_user_id();
 
-		switch ( $action ) {
-			case self::SAVE_ITEM:
-				$this->save_item();
-				break;
-			case self::DELETE_ITEM:
-				$this->delete_item();
-				break;
-			case self::SAVE_TOTALS:
-				$this->save_totals();
-				break;
-			case self::IMPORT_CSV:
-				$this->import_csv();
-				break;
+		if ( $user_id < 1 ) {
+			return;
 		}
+
+		$kept = get_user_meta( $user_id, self::FORM_META, true );
+		delete_user_meta( $user_id, self::FORM_META );
+
+		if ( ! is_array( $kept ) ) {
+			return;
+		}
+
+		$this->errors        = array_filter( is_array( $kept['errors'] ?? null ) ? $kept['errors'] : array(), 'is_string' );
+		$this->submitted     = is_array( $kept['submitted'] ?? null ) ? $kept['submitted'] : array();
+		$this->import_errors = array_values( array_filter( is_array( $kept['import_errors'] ?? null ) ? $kept['import_errors'] : array(), 'is_string' ) );
 	}
 
 	/**
@@ -137,7 +146,7 @@ final class Price_Book_Page {
 			$this->errors                    = $result['errors'];
 			$this->submitted                 = $raw;
 			$this->submitted['original_key'] = $original;
-			return;
+			$this->refuse( array( 'edit' => '' !== $original ? $original : 'new' ) );
 		}
 
 		$saved = array();
@@ -217,7 +226,7 @@ final class Price_Book_Page {
 			$this->submitted = array(
 				'management_percent' => isset( $_POST['management_percent'] ) ? sanitize_text_field( wp_unslash( $_POST['management_percent'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in Admin::authorize().
 			);
-			return;
+			$this->refuse();
 		}
 
 		$this->plugin->price_book()->with_totals( $percent, $round_to )->save();
@@ -236,13 +245,13 @@ final class Price_Book_Page {
 
 		if ( ! is_array( $file ) || UPLOAD_ERR_OK !== ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) || ! is_string( $file['tmp_name'] ?? null ) || ! is_uploaded_file( $file['tmp_name'] ) ) {
 			$this->import_errors = array( __( 'Choose a CSV file to import.', 'af-estimates' ) );
-			return;
+			$this->refuse();
 		}
 
 		if ( (int) ( $file['size'] ?? 0 ) > self::MAX_UPLOAD_BYTES ) {
 			/* translators: %s: size limit, such as 500 KB. */
 			$this->import_errors = array( sprintf( __( 'The file is too large. Keep it under %s.', 'af-estimates' ), size_format( self::MAX_UPLOAD_BYTES ) ) );
-			return;
+			$this->refuse();
 		}
 
 		$csv = (string) file_get_contents( $file['tmp_name'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading an uploaded temporary file.
@@ -250,6 +259,8 @@ final class Price_Book_Page {
 		if ( $this->import( $csv ) ) {
 			$this->redirect();
 		}
+
+		$this->refuse();
 	}
 
 	/**
@@ -279,7 +290,7 @@ final class Price_Book_Page {
 	 * Downloads the items as CSV.
 	 */
 	public function export_csv(): void {
-		Admin::authorize( self::EXPORT_CSV );
+		Admin::authorize( self::EXPORT_CSV, false );
 
 		Csv::download( 'price-book-' . wp_date( 'Y-m-d' ) . '.csv', ( new Price_Book_Csv() )->export( $this->plugin->price_book() ) );
 	}
@@ -377,14 +388,11 @@ final class Price_Book_Page {
 							<td><?php echo esc_html( Labels::of( Labels::units(), $item['unit'] ) ); ?></td>
 							<td class="af-num"><?php echo esc_html( Money::format( $item['low'] ) ); ?></td>
 							<td class="af-num"><?php echo esc_html( Money::format( $item['high'] ) ); ?></td>
-							<td><?php echo esc_html( implode( ', ', array_map( static fn( string $slug ): string => $types[ $slug ] ?? $slug, $item['used_for'] ) ) ); ?></td>
+							<td><?php echo esc_html( self::used_for_text( $item['used_for'], $types ) ); ?></td>
 							<td class="af-num"><?php echo esc_html( number_format_i18n( $item['max_quantity'] ) ); ?></td>
 							<td class="af-row-links">
 								<a href="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK, array( 'edit' => $item['key'] ) ) ); ?>">
 									<?php esc_html_e( 'Edit', 'af-estimates' ); ?><span class="screen-reader-text"> <?php echo esc_html( $item['label'] ); ?></span>
-								</a>
-								<a class="af-delete-link" href="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK, array( 'delete' => $item['key'] ) ) ); ?>">
-									<?php esc_html_e( 'Delete', 'af-estimates' ); ?><span class="screen-reader-text"> <?php echo esc_html( $item['label'] ); ?></span>
 								</a>
 							</td>
 						</tr>
@@ -403,6 +411,20 @@ final class Price_Book_Page {
 	}
 
 	/**
+	 * The project types an item is used for: "All" when it is used for every type.
+	 *
+	 * @param list<string>          $used_for Project type slugs.
+	 * @param array<string, string> $types    Every project type, slug to name.
+	 */
+	public static function used_for_text( array $used_for, array $types ): string {
+		if ( array() !== $types && array() === array_diff( array_keys( $types ), $used_for ) ) {
+			return __( 'All', 'af-estimates' );
+		}
+
+		return implode( ', ', array_map( static fn( string $slug ): string => $types[ $slug ] ?? $slug, $used_for ) );
+	}
+
+	/**
 	 * Project management and rounding.
 	 *
 	 * @param Price_Book $book Price book.
@@ -412,8 +434,8 @@ final class Price_Book_Page {
 		?>
 		<section class="af-box" aria-labelledby="af-totals-heading">
 			<h2 class="af-box__header" id="af-totals-heading"><?php esc_html_e( 'Totals', 'af-estimates' ); ?></h2>
-			<form class="af-box__body" method="post" action="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK ) ); ?>" novalidate>
-				<input type="hidden" name="af_action" value="<?php echo esc_attr( self::SAVE_TOTALS ); ?>">
+			<form class="af-box__body" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" novalidate>
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::SAVE_TOTALS ); ?>">
 				<?php wp_nonce_field( self::SAVE_TOTALS ); ?>
 				<p>
 					<label for="af-management"><?php esc_html_e( 'Project management', 'af-estimates' ); ?></label>
@@ -443,8 +465,8 @@ final class Price_Book_Page {
 		?>
 		<section class="af-box" aria-labelledby="af-import-heading">
 			<h2 class="af-box__header" id="af-import-heading"><?php esc_html_e( 'Import CSV', 'af-estimates' ); ?></h2>
-			<form class="af-box__body" method="post" enctype="multipart/form-data" action="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK ) ); ?>">
-				<input type="hidden" name="af_action" value="<?php echo esc_attr( self::IMPORT_CSV ); ?>">
+			<form class="af-box__body" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::IMPORT_CSV ); ?>">
 				<?php wp_nonce_field( self::IMPORT_CSV ); ?>
 				<?php if ( array() !== $this->import_errors ) : ?>
 					<div class="notice notice-error inline" role="alert" id="af-import-errors">
@@ -490,8 +512,8 @@ final class Price_Book_Page {
 				<div class="notice notice-error" role="alert"><p><?php esc_html_e( 'The item wasn’t saved. Fix the fields marked below.', 'af-estimates' ); ?></p></div>
 			<?php endif; ?>
 
-			<form method="post" action="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK ) ); ?>" novalidate>
-				<input type="hidden" name="af_action" value="<?php echo esc_attr( self::SAVE_ITEM ); ?>">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" novalidate>
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::SAVE_ITEM ); ?>">
 				<input type="hidden" name="original_key" value="<?php echo esc_attr( $original ); ?>">
 				<?php wp_nonce_field( self::SAVE_ITEM ); ?>
 				<table class="form-table" role="presentation">
@@ -563,6 +585,9 @@ final class Price_Book_Page {
 				<p class="submit">
 					<button type="submit" class="button button-primary"><?php esc_html_e( 'Save item', 'af-estimates' ); ?></button>
 					<a class="button" href="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK ) ); ?>"><?php esc_html_e( 'Cancel', 'af-estimates' ); ?></a>
+					<?php if ( '' !== $original ) : ?>
+						<a class="af-delete-link" href="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK, array( 'delete' => $original ) ) ); ?>"><?php esc_html_e( 'Delete item', 'af-estimates' ); ?></a>
+					<?php endif; ?>
 				</p>
 			</form>
 		</div>
@@ -580,8 +605,8 @@ final class Price_Book_Page {
 			<h1><?php esc_html_e( 'Delete this item?', 'af-estimates' ); ?></h1>
 			<?php /* translators: 1: item name, 2: key. */ ?>
 			<p><?php echo esc_html( sprintf( __( '“%1$s” (%2$s) will no longer be used in new estimates. Estimates already made keep their prices.', 'af-estimates' ), (string) ( $item['label'] ?? '' ), (string) ( $item['key'] ?? '' ) ) ); ?></p>
-			<form method="post" action="<?php echo esc_url( Admin::url( Admin::PRICE_BOOK ) ); ?>">
-				<input type="hidden" name="af_action" value="<?php echo esc_attr( self::DELETE_ITEM ); ?>">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::DELETE_ITEM ); ?>">
 				<input type="hidden" name="key" value="<?php echo esc_attr( (string) ( $item['key'] ?? '' ) ); ?>">
 				<?php wp_nonce_field( self::DELETE_ITEM ); ?>
 				<p>
@@ -628,10 +653,31 @@ final class Price_Book_Page {
 	}
 
 	/**
-	 * Back to the list, and ends the request.
+	 * Back to the page, and ends the request.
+	 *
+	 * @param array<string, string> $args Query arguments, such as the item to edit.
 	 */
-	private function redirect(): never {
-		wp_safe_redirect( Admin::url( Admin::PRICE_BOOK ) );
+	private function redirect( array $args = array() ): never {
+		wp_safe_redirect( Admin::url( Admin::PRICE_BOOK, $args ) );
 		exit;
+	}
+
+	/**
+	 * Keeps the refused form's messages and values for the next page view, then goes back to the form.
+	 *
+	 * @param array<string, string> $args Query arguments of the page with the form.
+	 */
+	private function refuse( array $args = array() ): never {
+		update_user_meta(
+			get_current_user_id(),
+			self::FORM_META,
+			array(
+				'errors'        => $this->errors,
+				'submitted'     => $this->submitted,
+				'import_errors' => $this->import_errors,
+			)
+		);
+
+		$this->redirect( $args );
 	}
 }

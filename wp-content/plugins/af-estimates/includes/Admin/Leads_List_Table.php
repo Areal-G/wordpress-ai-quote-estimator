@@ -256,20 +256,22 @@ final class Leads_List_Table extends \WP_List_Table {
 	 * @param Lead $item Lead.
 	 */
 	protected function column_name( array $item ): string {
+		// Every row has the same actions, so each names its lead for screen reader and voice users.
+		$whose   = sprintf( '<span class="screen-reader-text"> %s</span>', esc_html( $item['name'] . ' ' . $item['reference'] ) );
 		$actions = array(
-			'view' => sprintf( '<a href="%s">%s</a>', esc_url( Lead_Actions::lead_url( $item['id'] ) ), esc_html__( 'View', 'af-estimates' ) ),
+			'view' => sprintf( '<a href="%s">%s%s</a>', esc_url( Lead_Actions::lead_url( $item['id'] ) ), esc_html__( 'View', 'af-estimates' ), $whose ),
 		);
 
 		if ( 'contacted' !== $item['status'] ) {
-			$actions['contacted'] = sprintf( '<a href="%s">%s</a>', esc_url( Admin::action_url( Lead_Actions::CONTACTED, array( 'lead' => $item['id'] ) ) ), esc_html__( 'Mark contacted', 'af-estimates' ) );
+			$actions['contacted'] = self::action_button( Lead_Actions::CONTACTED, $item['id'], __( 'Mark contacted', 'af-estimates' ), $whose );
 		}
 
 		if ( 'not_a_job' !== $item['status'] ) {
-			$actions['resend'] = sprintf( '<a href="%s">%s</a>', esc_url( Admin::action_url( Lead_Actions::QUEUE_RESEND, array( 'lead' => $item['id'] ) ) ), esc_html__( 'Resend', 'af-estimates' ) );
+			$actions['resend'] = self::action_button( Lead_Actions::QUEUE_RESEND, $item['id'], __( 'Resend', 'af-estimates' ), $whose );
 		}
 
 		$actions['delete'] = sprintf(
-			'<a href="%s" class="af-delete-link">%s</a>',
+			'<a href="%s" class="af-delete-link">%s%s</a>',
 			esc_url(
 				Admin::url(
 					Admin::LEADS_PAGE,
@@ -279,7 +281,8 @@ final class Leads_List_Table extends \WP_List_Table {
 					)
 				)
 			),
-			esc_html__( 'Delete', 'af-estimates' )
+			esc_html__( 'Delete', 'af-estimates' ),
+			$whose
 		);
 
 		return sprintf(
@@ -287,6 +290,24 @@ final class Leads_List_Table extends \WP_List_Table {
 			esc_url( Lead_Actions::lead_url( $item['id'] ) ),
 			esc_html( $item['name'] ),
 			$this->row_actions( $actions )
+		);
+	}
+
+	/**
+	 * A row action that changes the lead: a button that posts the page's row action form to admin-post.php, with the
+	 * lead's own nonce.
+	 *
+	 * @param string $action  Lead action.
+	 * @param int    $lead_id Lead id.
+	 * @param string $label   Button text.
+	 * @param string $whose   Screen reader text naming the lead (HTML).
+	 */
+	private static function action_button( string $action, int $lead_id, string $label, string $whose ): string {
+		return sprintf(
+			'<button type="submit" form="af-row-action" class="button-link" formaction="%1$s">%2$s%3$s</button>',
+			esc_url( Admin::action_url( $action, array( 'lead' => $lead_id ), Lead_Actions::nonce_action( $action, $lead_id ) ) ),
+			esc_html( $label ),
+			$whose
 		);
 	}
 
@@ -390,7 +411,7 @@ final class Leads_List_Table extends \WP_List_Table {
 		return sprintf(
 			'<time datetime="%1$s">%2$s<span class="af-subline">%3$s</span></time>',
 			esc_attr( gmdate( 'c', $timestamp ) ),
-			esc_html( (string) wp_date( 'j M Y', $timestamp ) ),
+			esc_html( (string) wp_date( 'M j, Y', $timestamp ) ),
 			esc_html( (string) wp_date( (string) get_option( 'time_format' ), $timestamp ) )
 		);
 	}

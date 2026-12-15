@@ -112,6 +112,7 @@ abstract class Test_Case extends \WP_UnitTestCase {
 		remove_all_filters( 'af_estimates_webhook_host_ips' );
 		remove_all_filters( 'af_estimates_allow_local_webhooks' );
 		unset( $_GET, $_POST, $_REQUEST );
+		unset( $_SERVER['REQUEST_METHOD'] );
 		$_GET     = array();
 		$_POST    = array();
 		$_REQUEST = array();
@@ -368,14 +369,15 @@ abstract class Test_Case extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Fills $_POST and $_REQUEST with a nonce for an action.
+	 * Makes the request a POST, and fills $_POST and $_REQUEST with a nonce for an action.
 	 *
 	 * @param string               $action Nonce action.
 	 * @param array<string, mixed> $fields Other fields.
 	 */
 	protected function post( string $action, array $fields = array() ): void {
-		$_POST    = array_merge( array( '_wpnonce' => wp_create_nonce( $action ) ), $fields );
-		$_REQUEST = $_POST;
+		$_POST                     = array_merge( array( '_wpnonce' => wp_create_nonce( $action ) ), $fields );
+		$_REQUEST                  = $_POST;
+		$_SERVER['REQUEST_METHOD'] = 'POST';
 	}
 }
 

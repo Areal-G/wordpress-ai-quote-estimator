@@ -39,14 +39,23 @@ final class Leads_Page {
 	}
 
 	/**
-	 * Runs before the page is drawn: handles a bulk action, then redirects back to the list.
+	 * Runs before the page is drawn. The list form posts, as core's list tables do, so a bulk delete never travels in
+	 * a URL: a bulk action is run and the browser is sent back to the list; a search or filter is turned into the
+	 * list's GET address, so it can be bookmarked and reloaded.
 	 */
 	public function load(): void {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+
+		if ( 'POST' !== $method ) {
+			return;
+		}
+
 		$table  = $this->table();
 		$action = $table->current_action();
 
 		if ( false === $action || ! in_array( $action, array( 'mark_contacted', 'resend_webhook', 'delete' ), true ) ) {
-			return;
+			wp_safe_redirect( Admin::url( Admin::LEADS_PAGE, self::list_args() ) );
+			exit;
 		}
 
 		Admin::authorize( self::BULK_NONCE );
@@ -86,10 +95,29 @@ final class Leads_Page {
 
 		Notices::add( esc_html( sprintf( $messages[ $action ], number_format_i18n( $done ) ) ) );
 
-		$referer = wp_get_referer();
-
-		wp_safe_redirect( remove_query_arg( array( 'action', 'action2', 'lead', '_wpnonce', '_wp_http_referer', 'filter_action' ), false !== $referer ? $referer : Admin::url( Admin::LEADS_PAGE ) ) );
+		wp_safe_redirect( Admin::url( Admin::LEADS_PAGE, self::list_args() ) );
 		exit;
+	}
+
+	/**
+	 * The list's search, filters, sort and page from the posted form, as query arguments.
+	 *
+	 * @return array<string, string|int>
+	 */
+	private static function list_args(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only choosing which list to show.
+		$args = array(
+			'status'       => isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( $_REQUEST['status'] ) ) : '',
+			'project_type' => isset( $_REQUEST['project_type'] ) ? sanitize_key( wp_unslash( $_REQUEST['project_type'] ) ) : '',
+			'webhook'      => isset( $_REQUEST['webhook'] ) ? sanitize_key( wp_unslash( $_REQUEST['webhook'] ) ) : '',
+			's'            => isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '',
+			'orderby'      => isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ) : '',
+			'order'        => isset( $_REQUEST['order'] ) ? sanitize_key( wp_unslash( $_REQUEST['order'] ) ) : '',
+			'paged'        => isset( $_REQUEST['paged'] ) ? absint( $_REQUEST['paged'] ) : 0,
+		);
+		// phpcs:enable
+
+		return array_filter( $args );
 	}
 
 	/**
@@ -143,14 +171,29 @@ final class Leads_Page {
 			<?php $this->render_cards( $stats ); ?>
 
 			<?php $table->views(); ?>
-			<form method="get" class="af-leads-form">
-				<input type="hidden" name="page" value="<?php echo esc_attr( Admin::LEADS_PAGE ); ?>">
+			<form method="post" class="af-leads-form" action="
+			<?php
+			echo esc_url(
+				Admin::url(
+					Admin::LEADS_PAGE,
+					array_filter(
+						array(
+							'orderby' => $query['orderby'] ?? '',
+							'order'   => $query['order'] ?? '',
+						)
+					)
+				)
+			);
+			?>
+																">
 				<?php if ( '' !== ( $query['status'] ?? '' ) ) : ?>
 					<input type="hidden" name="status" value="<?php echo esc_attr( $query['status'] ); ?>">
 				<?php endif; ?>
 				<?php $table->search_box( __( 'Search leads', 'af-estimates' ), 'af-leads' ); ?>
 				<?php $table->display(); ?>
 			</form>
+			<?php // The row action buttons post this form, each with its own address and nonce. ?>
+			<form method="post" id="af-row-action" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" hidden></form>
 		</div>
 		<?php
 	}

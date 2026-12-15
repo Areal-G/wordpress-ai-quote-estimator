@@ -324,8 +324,11 @@ final class PriceBookTest extends Test_Case {
 			)
 		);
 
+		$location = $this->run_handler( array( new Price_Book_Page( Plugin::instance() ), 'save_item' ) );
+		$this->assertStringContainsString( 'page=af-estimates-price-book&edit=new', $location, 'Back to the form, not a page drawn by the POST.' );
+
 		$page = new Price_Book_Page( Plugin::instance() );
-		$page->save_item();
+		$page->load();
 
 		$this->assertSame( array( 'low' ), array_keys( $page->errors() ) );
 		$this->assertNull( Price_Book::load()->item( 'tile.niche' ) );
@@ -375,11 +378,17 @@ final class PriceBookTest extends Test_Case {
 			)
 		);
 
+		$this->run_handler( array( new Price_Book_Page( Plugin::instance() ), 'save_totals' ) );
+
 		$page = new Price_Book_Page( Plugin::instance() );
-		$page->save_totals();
+		$page->load();
 
 		$this->assertSame( array( 'management_percent', 'round_to' ), array_keys( $page->errors() ) );
 		$this->assertSame( 12, Price_Book::load()->management_percent() );
+
+		$again = new Price_Book_Page( Plugin::instance() );
+		$again->load();
+		$this->assertSame( array(), $again->errors(), 'The messages are shown once.' );
 	}
 
 	public function test_the_list_shows_keys_and_edit_links(): void {
@@ -393,5 +402,58 @@ final class PriceBookTest extends Test_Case {
 		$this->assertStringContainsString( '<code>demolition.kitchen</code>', $html );
 		$this->assertStringContainsString( 'edit=demolition.kitchen', $html );
 		$this->assertStringContainsString( 'Add item', $html );
+		$this->assertStringNotContainsString( 'delete=', $html, 'Delete is on the edit screen, not on every row.' );
+	}
+
+	public function test_the_edit_screen_offers_delete_and_new_items_do_not(): void {
+		$this->log_in();
+
+		$_GET = array( 'edit' => 'demolition.kitchen' );
+		ob_start();
+		( new Price_Book_Page( Plugin::instance() ) )->render();
+		$edit = (string) ob_get_clean();
+
+		$_GET = array( 'edit' => 'new' );
+		ob_start();
+		( new Price_Book_Page( Plugin::instance() ) )->render();
+		$new = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'delete=demolition.kitchen', $edit );
+		$this->assertStringContainsString( 'Delete item', $edit );
+		$this->assertStringNotContainsString( 'Delete item', $new );
+	}
+
+	public function test_an_item_for_every_project_type_says_all(): void {
+		$types = Price_Book::load()->project_types();
+
+		$this->assertSame( 'All', Price_Book_Page::used_for_text( array_keys( $types ), $types ) );
+		$this->assertSame( $types['kitchen'] . ', ' . $types['bathroom'], Price_Book_Page::used_for_text( array( 'kitchen', 'bathroom' ), $types ) );
+	}
+
+	public function test_the_forms_post_to_admin_post(): void {
+		$this->log_in();
+
+		ob_start();
+		( new Price_Book_Page( Plugin::instance() ) )->render();
+		$html = (string) ob_get_clean();
+
+		$this->assertSame( 2, substr_count( $html, 'action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' ) );
+		$this->assertStringContainsString( 'name="action" value="' . Price_Book_Page::SAVE_TOTALS . '"', $html );
+		$this->assertStringContainsString( 'name="action" value="' . Price_Book_Page::IMPORT_CSV . '"', $html );
+		( new Price_Book_Page( Plugin::instance() ) )->register();
+		$this->assertTrue( has_action( 'admin_post_' . Price_Book_Page::SAVE_ITEM ) );
+	}
+
+	public function test_a_price_book_change_needs_a_post(): void {
+		$this->log_in();
+		$this->post( Price_Book_Page::DELETE_ITEM, array( 'key' => 'asbestos.test' ) );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+
+		try {
+			( new Price_Book_Page( Plugin::instance() ) )->delete_item();
+			$this->fail( 'A GET request deleted an item.' );
+		} catch ( \WPDieException $die ) {
+			$this->assertNotNull( Price_Book::load()->item( 'asbestos.test' ) );
+		}
 	}
 }
