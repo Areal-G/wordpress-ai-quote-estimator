@@ -12,6 +12,7 @@ declare( strict_types=1 );
 namespace AlderFinch\Theme\Tests;
 
 use AlderFinch\Theme\Markup;
+use AlderFinch\Theme\Theme;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -275,5 +276,22 @@ final class Block_Render_Test extends TestCase {
 
 		$this->assertStringContainsString( 'What are we renovating?', $html );
 		$this->assertStringContainsString( '/get-an-estimate/', $html );
+	}
+
+	/**
+	 * The site header's editor preview gets the business name and phone number the page shows.
+	 */
+	public function test_site_header_editor_gets_the_business_details(): void {
+		$handle = generate_block_asset_handle( 'alder-finch/site-header', 'editorScript' );
+		// Registering the block registers its script, but an earlier test may have reset the script registry.
+		if ( ! wp_script_is( $handle, 'registered' ) ) {
+			wp_register_script( $handle, false, array(), '1.0.0', true );
+		}
+
+		( new Theme() )->add_business_to_editor();
+
+		$before = wp_scripts()->get_data( $handle, 'before' );
+		$this->assertIsArray( $before );
+		$this->assertStringContainsString( 'window.alderFinchBusiness = {"shortName":"Alder \u0026 Finch","phone":"(253) 555-0142"};', implode( "\n", $before ) );
 	}
 }

@@ -18,8 +18,18 @@ export const MENU_LABELS = [
 ];
 
 /**
- * Editor preview of the header. Links, prices and contact details come from the theme, so the preview only
- * shows the layout; the version is chosen in the sidebar.
+ * The business name and phone number the theme hands the editor (Theme::add_business_to_editor), so the
+ * preview shows the details the page will.
+ *
+ * @return {{shortName?: string, phone?: string}} Business details, empty when the theme gave none.
+ */
+function businessDetails() {
+	return window.alderFinchBusiness ?? {};
+}
+
+/**
+ * Editor preview of the header. Links and prices come from the theme, so the preview shows the layout with the
+ * business name and phone number; the version is chosen in the sidebar.
  *
  * @param {Object}                    props
  * @param {Object}                    props.attributes    Block attributes.
@@ -28,6 +38,7 @@ export const MENU_LABELS = [
  */
 export default function Edit({ attributes, setAttributes }) {
 	const { variant } = attributes;
+	const { shortName, phone } = businessDetails();
 	const blockProps = useBlockProps({
 		className: `af-header af-header--${variant} af-header--preview`,
 	});
@@ -74,7 +85,8 @@ export default function Edit({ attributes, setAttributes }) {
 								size={variant === 'full' ? 40 : 30}
 							/>
 							<span className="af-header__wordmark">
-								{__('Alder & Finch', 'alder-finch')}
+								{shortName ||
+									__('Alder & Finch', 'alder-finch')}
 							</span>
 						</span>
 						{variant === 'full' ? (
@@ -94,9 +106,16 @@ export default function Edit({ attributes, setAttributes }) {
 							</>
 						) : (
 							<p className="af-header__talk">
-								{__(
-									'Rather talk? Call the number in the theme settings.',
-									'alder-finch'
+								<span className="af-header__talk-text">
+									{__('Rather talk?', 'alder-finch')}
+								</span>
+								{phone && (
+									<span className="af-header__talk-call">
+										<Icon name="phone" size={18} />
+										<span className="af-header__talk-number">
+											{phone}
+										</span>
+									</span>
 								)}
 							</p>
 						)}
