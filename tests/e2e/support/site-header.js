@@ -34,7 +34,8 @@ export class SiteHeader {
 			exact: true,
 		});
 		this.utilityStrip = this.banner.getByText(
-			'Licensed, bonded and insured'
+			'Licensed, bonded and insured',
+			{ exact: true }
 		);
 	}
 

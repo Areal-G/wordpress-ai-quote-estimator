@@ -1,5 +1,5 @@
 /**
- * Behaviour of the site header: the Services panel, the phone menu and the compact bar after scrolling.
+ * Behavior of the site header: the Services panel, the phone menu and the compact bar after scrolling.
  *
  * Each part is a small function that takes its elements, so it can be tested on its own.
  */
@@ -150,8 +150,36 @@ export function createServicesMenu(item, { now = () => Date.now() } = {}) {
 }
 
 /**
- * The phone menu: the toggle opens a full-screen panel, locks the page behind it and keeps keyboard focus
- * between the toggle and the panel's links. Esc closes and returns focus to the toggle.
+ * Makes everything outside one element inert: at each level from the element up to the body, its siblings.
+ * Elements that were inert already are left alone, so restoring never undoes someone else's inert.
+ *
+ * @param {HTMLElement} keep The element that stays usable.
+ * @return {() => void} Restores the elements this call made inert.
+ */
+export function inertOutside(keep) {
+	const body = keep.ownerDocument.body;
+	const changed = [];
+
+	for (let node = keep; node && node !== body; node = node.parentElement) {
+		for (const sibling of node.parentElement?.children ?? []) {
+			if (
+				sibling !== node &&
+				!sibling.inert &&
+				!['SCRIPT', 'STYLE', 'TEMPLATE'].includes(sibling.tagName)
+			) {
+				sibling.inert = true;
+				changed.push(sibling);
+			}
+		}
+	}
+
+	return () => changed.forEach((element) => (element.inert = false));
+}
+
+/**
+ * The phone menu: the toggle opens a full-screen panel, locks the page behind it, makes the page behind it inert
+ * (so a screen reader's virtual cursor stays in the menu too) and keeps keyboard focus between the toggle and
+ * the panel's links. Esc closes and returns focus to the toggle.
  *
  * @param {HTMLElement} header        The header, which gets the is-menu-open class.
  * @param {HTMLElement} toggle        The menu button.
@@ -164,6 +192,8 @@ export function createPhoneMenu(header, toggle, panel, { media } = {}) {
 	const doc = header.ownerDocument;
 	const root = doc.documentElement;
 
+	let restoreInert = null;
+
 	const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
 	const stops = () => [toggle, ...panel.querySelectorAll(FOCUSABLE)];
 
@@ -172,6 +202,7 @@ export function createPhoneMenu(header, toggle, panel, { media } = {}) {
 		toggle.setAttribute('aria-expanded', 'true');
 		header.classList.add('is-menu-open');
 		root.classList.add('af-scroll-lock');
+		restoreInert ??= inertOutside(header);
 	};
 
 	const close = ({ returnFocus = false } = {}) => {
@@ -179,6 +210,8 @@ export function createPhoneMenu(header, toggle, panel, { media } = {}) {
 		toggle.setAttribute('aria-expanded', 'false');
 		header.classList.remove('is-menu-open');
 		root.classList.remove('af-scroll-lock');
+		restoreInert?.();
+		restoreInert = null;
 		if (returnFocus) {
 			toggle.focus();
 		}
@@ -236,6 +269,8 @@ export function createPhoneMenu(header, toggle, panel, { media } = {}) {
 		close,
 		isOpen,
 		destroy() {
+			restoreInert?.();
+			restoreInert = null;
 			toggle.removeEventListener('click', onToggle);
 			panel.removeEventListener('click', onPanelClick);
 			doc.removeEventListener('keydown', onKeyDown);
@@ -276,6 +311,34 @@ export function watchStrip(
 }
 
 /**
+ * Keeps the strip's real height in a custom property on the sticky element, so the strip scrolls away fully
+ * even when larger text or a text-spacing stylesheet makes it taller than the design token.
+ *
+ * @param {HTMLElement}           sticky   The element whose top offset uses --af-strip-height.
+ * @param {HTMLElement}           strip    The contact strip.
+ * @param {typeof ResizeObserver} Observer ResizeObserver, or a stand-in in tests.
+ * @return {() => void} Stops measuring.
+ */
+export function measureStrip(sticky, strip, Observer = window.ResizeObserver) {
+	if (!sticky || !strip || typeof Observer !== 'function') {
+		return () => {};
+	}
+
+	const observer = new Observer(() => {
+		sticky.style.setProperty(
+			'--af-strip-height',
+			`${strip.getBoundingClientRect().height}px`
+		);
+	});
+	observer.observe(strip);
+
+	return () => {
+		observer.disconnect();
+		sticky.style.removeProperty('--af-strip-height');
+	};
+}
+
+/**
  * Wires every part of one header.
  *
  * @param {HTMLElement} header The element with data-af-header.
@@ -294,10 +357,8 @@ export function initHeader(header) {
 			media: win.matchMedia?.(DESKTOP_QUERY),
 		});
 	}
-	watchStrip(
-		header,
-		header.querySelector('[data-af-strip]'),
-		win.IntersectionObserver
-	);
+	const strip = header.querySelector('[data-af-strip]');
+	watchStrip(header, strip, win.IntersectionObserver);
+	measureStrip(header.closest('.af-header-part'), strip, win.ResizeObserver);
 	header.classList.add('is-ready');
 }

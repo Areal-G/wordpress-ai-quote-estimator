@@ -14,7 +14,9 @@ import {
 	OPEN_DELAY,
 	createPhoneMenu,
 	createServicesMenu,
+	inertOutside,
 	initHeader,
+	measureStrip,
 	watchStrip,
 } from './header-menu';
 
@@ -266,6 +268,30 @@ describe('phone menu', () => {
 		);
 	});
 
+	it('makes the page behind the open menu inert, and gives it back on close', async () => {
+		phone();
+		const main = document.querySelector('main');
+
+		await userEvent.click(menuToggle());
+		expect(main.inert).toBe(true);
+		expect(document.querySelector('[data-af-header]').inert).not.toBe(true);
+
+		await userEvent.keyboard('{Escape}');
+		expect(main.inert).toBe(false);
+	});
+
+	it('leaves alone what was inert before the menu opened', () => {
+		const main = document.querySelector('main');
+		main.inert = true;
+
+		const restore = inertOutside(
+			document.querySelector('[data-af-header]')
+		);
+		restore();
+
+		expect(main.inert).toBe(true);
+	});
+
 	it('closes from the same button and unlocks the page', async () => {
 		phone();
 
@@ -434,6 +460,39 @@ describe('compact bar after scrolling', () => {
 			watchStrip(header, header.firstElementChild, undefined)()
 		).not.toThrow();
 		expect(header).not.toHaveClass('is-scrolled');
+	});
+});
+
+describe('strip height', () => {
+	it('keeps the strip height on the sticky part, so larger text still scrolls the whole strip away', () => {
+		const sticky = document.createElement('div');
+		const strip = document.querySelector('[data-af-strip]');
+		strip.getBoundingClientRect = () => ({ height: 52 });
+		let callback;
+		class Observer {
+			constructor(onResize) {
+				callback = onResize;
+				this.disconnect = vi.fn();
+			}
+
+			observe() {}
+		}
+
+		const stop = measureStrip(sticky, strip, Observer);
+		callback();
+		expect(sticky.style.getPropertyValue('--af-strip-height')).toBe('52px');
+
+		stop();
+		expect(sticky.style.getPropertyValue('--af-strip-height')).toBe('');
+	});
+
+	it('does nothing without a sticky part or an observer', () => {
+		const strip = document.querySelector('[data-af-strip]');
+
+		expect(() => measureStrip(null, strip)()).not.toThrow();
+		expect(() =>
+			measureStrip(document.body, strip, undefined)()
+		).not.toThrow();
 	});
 });
 
