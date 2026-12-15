@@ -137,9 +137,10 @@ final class Settings_Page {
 							</select>
 							<p class="description" id="af-model-description">
 								<?php
-								$cost = Models::typical_cost( $values['model'] );
-								/* translators: %s: cost, such as "about $0.04". */
-								echo esc_html( null !== $cost ? sprintf( __( 'Each estimate costs %s with this model.', 'af-estimates' ), Money::cost( $cost ) ) : '' );
+								$cost  = Models::typical_cost( $values['model'] );
+								$as_of = (string) Models::prices_as_of( $values['model'] );
+								/* translators: 1: cost, such as "about $0.04"; 2: date, such as "Dec 1, 2026". */
+								echo esc_html( null !== $cost ? sprintf( __( 'Each estimate costs %1$s with this model, at the list price as of %2$s.', 'af-estimates' ), Money::cost( $cost ), mysql2date( 'M j, Y', $as_of ) ) : '' );
 								?>
 							</p>
 							<?php $this->render_error( 'model' ); ?>
