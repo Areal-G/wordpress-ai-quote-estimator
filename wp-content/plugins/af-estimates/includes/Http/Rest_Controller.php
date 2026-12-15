@@ -117,7 +117,7 @@ final class Rest_Controller {
 	 *
 	 * @param \WP_REST_Request<array<string, mixed>> $request Request.
 	 */
-	public function validate_estimate_request( \WP_REST_Request $request ): true|\WP_Error {
+	public function validate_estimate_request( \WP_REST_Request $request ): bool|\WP_Error {
 		$params = $request->get_params();
 
 		if ( is_string( $params['website'] ?? null ) && '' !== trim( $params['website'] ) ) {
@@ -135,7 +135,7 @@ final class Rest_Controller {
 	 *
 	 * @param \WP_REST_Request<array<string, mixed>> $request Request.
 	 */
-	public function validate_answers_request( \WP_REST_Request $request ): true|\WP_Error {
+	public function validate_answers_request( \WP_REST_Request $request ): bool|\WP_Error {
 		$answers = $request->get_param( 'answers' );
 
 		if ( is_array( $answers ) && array() !== $answers && ! array_is_list( $answers ) && array_filter( $answers, 'is_string' ) === $answers ) {
