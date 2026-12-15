@@ -29,15 +29,33 @@ describe('createMoney', () => {
 		expect(money.compactRange(650, 650)).toBe('$650');
 	});
 
-	it('shortens amounts for small screens and tier labels', () => {
-		expect(money.compact(18000)).toBe('$18K');
-		expect(money.compact(110000)).toBe('$110K');
-		expect(money.compactRange(1800, 2600)).toBe('$1.8–2.6K');
+	// The same rule as the plugin's Money::short(), so the cards and the
+	// estimate never show one amount two ways.
+	it.each([
+		[18000, '$18k'],
+		[110000, '$110k'],
+		[1500, '$1.5k'],
+		[1549, '$1.5k'],
+		[1550, '$1.6k'],
+		[9960, '$10k'],
+		[30300, '$30k'],
+		[42700, '$43k'],
+		[999, '$999'],
+		[650, '$650'],
+	])('shortens %d to %s', (amount, expected) => {
+		expect(money.compact(amount)).toBe(expected);
+	});
+
+	it('shortens ranges with the sign on both ends', () => {
+		expect(money.compactRange(1800, 2600)).toBe('$1.8k–$2.6k');
+		expect(money.compactRange(30300, 42700)).toBe('$30k–$43k');
+		expect(money.compactRange(650, 1100)).toBe('$650–$1.1k');
 	});
 
 	it('follows the locale and currency it is given', () => {
 		const euros = createMoney({ locale: 'de-DE', currency: 'EUR' });
 		expect(euros.format(30300)).toBe('30.300\u00a0€');
+		expect(euros.compact(1800)).toBe('1,8k\u00a0€');
 	});
 });
 

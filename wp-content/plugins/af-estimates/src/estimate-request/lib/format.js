@@ -31,12 +31,15 @@ export function pageLocale(doc = document) {
  * @property {(amount: number) => string}            format       "$30,300".
  * @property {(low: number, high: number) => string} range        "$30,300 – $42,700".
  * @property {(low: number, high: number) => string} inlineRange  "$350–$600", for use inside a sentence.
- * @property {(amount: number) => string}            compact      "$18K".
- * @property {(low: number, high: number) => string} compactRange "$1.8–2.6K".
+ * @property {(amount: number) => string}            compact      "$18k", "$1.5k", "$900".
+ * @property {(low: number, high: number) => string} compactRange "$1.8k–$2.6k".
  */
 
 /**
  * Money formatters for one locale and currency. Amounts are whole dollars.
+ * The short forms follow the plugin's Money::short(): amounts under $1,000 in
+ * full, then thousands with a lowercase "k", with one decimal under $10k
+ * ("$1.8k") and whole from there ("$43k").
  *
  * @param {Object} [options]
  * @param {string} [options.locale]   BCP 47 locale tag.
@@ -52,26 +55,48 @@ export function createMoney({
 		currency,
 		maximumFractionDigits: 0,
 	});
-	const short = new Intl.NumberFormat(locale, {
-		style: 'currency',
-		currency,
-		notation: 'compact',
-		maximumFractionDigits: 1,
-	});
+	const thousands = (fractionDigits) =>
+		new Intl.NumberFormat(locale, {
+			style: 'currency',
+			currency,
+			minimumFractionDigits: 0,
+			maximumFractionDigits: fractionDigits,
+		});
+	const smallThousands = thousands(1);
+	const largeThousands = thousands(0);
 
 	// Intl marks an equal range as approximate ("~$650"); a single price is exact.
-	const range = (formatter, low, high) =>
-		low === high ? formatter.format(low) : formatter.formatRange(low, high);
+	const range = (low, high) =>
+		low === high ? whole.format(low) : whole.formatRange(low, high);
+
+	// The "k" goes straight after the number, wherever the locale puts the sign.
+	const compact = (amount) => {
+		if (Math.abs(amount) < 1000) {
+			return whole.format(amount);
+		}
+		const format =
+			Math.abs(amount) < 10000 ? smallThousands : largeThousands;
+		const parts = format.formatToParts(amount / 1000);
+		const last = parts.findLastIndex((part) =>
+			['integer', 'fraction'].includes(part.type)
+		);
+		return parts
+			.map((part, index) =>
+				index === last ? `${part.value}k` : part.value
+			)
+			.join('');
+	};
 
 	return {
 		format: (amount) => whole.format(amount),
-		range: (low, high) => range(whole, low, high),
+		range,
 		inlineRange: (low, high) =>
 			low === high
 				? whole.format(low)
 				: `${whole.format(low)}–${whole.format(high)}`,
-		compact: (amount) => short.format(amount),
-		compactRange: (low, high) => range(short, low, high),
+		compact,
+		compactRange: (low, high) =>
+			low === high ? compact(low) : `${compact(low)}–${compact(high)}`,
 	};
 }
 
