@@ -451,7 +451,7 @@ final class Leads_List_Table extends \WP_List_Table {
 	}
 
 	/**
-	 * A coloured status label.
+	 * A colored status label.
 	 *
 	 * @param string $status Lead status.
 	 */
