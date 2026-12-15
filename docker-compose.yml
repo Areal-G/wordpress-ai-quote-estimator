@@ -25,7 +25,7 @@ x-wordpress-env: &wordpress-env
         define( 'WP_ENVIRONMENT_TYPE', 'local' );
         define( 'DISABLE_WP_CRON', true );
         define( 'AF_ESTIMATES_API_BASE', 'http://stub-ai:8641' );
-        define( 'AF_ESTIMATES_API_KEY', 'local-stand-in-key' );
+        define( 'AF_ESTIMATES_API_KEY', 'sk-ant-alder-finch-local-7c4f2a' );
 
 x-wordpress-volumes: &wordpress-volumes
     - wordpress:/var/www/html
