@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace AlderFinch\Estimates\Tests;
 
+use AlderFinch\Estimates\Admin\Admin;
+use AlderFinch\Estimates\Admin\Notices;
 use AlderFinch\Estimates\Data\Event_Repository;
 use AlderFinch\Estimates\Data\Lead_Repository;
 use AlderFinch\Estimates\Data\Schema;
@@ -79,6 +81,8 @@ final class LifecycleTest extends Test_Case {
 		);
 		( new Rate_Limiter() )->consume( 'site', 10 );
 		set_transient( 'af_estimates_notices_1', array( 'x' ) );
+		update_user_meta( 1, Notices::META, array( 'x' ) );
+		set_transient( Lead_Repository::NEW_COUNT_TRANSIENT, 3 );
 		set_transient( 'other_plugin_value', 'kept' );
 
 		Installer::uninstall();
@@ -97,11 +101,16 @@ final class LifecycleTest extends Test_Case {
 		$this->assertFalse( get_transient( 'af_estimates_notices_1' ) );
 		$this->assertSame( 'kept', get_transient( 'other_plugin_value' ) );
 		$this->assertFalse( wp_next_scheduled( Retention::HOOK ) );
+		$this->assertFalse( get_transient( Lead_Repository::NEW_COUNT_TRANSIENT ) );
+		$this->assertSame( '', get_user_meta( 1, Notices::META, true ) );
+		$this->assertFalse( get_role( 'administrator' )?->has_cap( Admin::CAPABILITY ) );
 
 		Installer::activate();
+		$this->assertTrue( get_role( 'administrator' )?->has_cap( Admin::CAPABILITY ) );
 	}
 
 	public function test_the_uninstall_file_removes_the_data_when_wordpress_runs_it(): void {
+		update_option( Settings::API_KEY_OPTION, 'stored' );
 		$drops = array();
 		add_filter(
 			'query',
@@ -121,6 +130,8 @@ final class LifecycleTest extends Test_Case {
 		$this->assertStringContainsString( Schema::leads_table(), implode( "\n", $drops ) );
 		$this->assertStringContainsString( Schema::events_table(), implode( "\n", $drops ) );
 		$this->assertFalse( get_option( Settings::OPTION ) );
+		$this->assertFalse( get_option( Settings::API_KEY_OPTION ) );
+		$this->assertFalse( get_option( Price_Book::OPTION ) );
 		$this->assertFalse( wp_next_scheduled( Retention::HOOK ) );
 
 		Installer::activate();
@@ -132,6 +143,28 @@ final class LifecycleTest extends Test_Case {
 
 		$this->assertSame( 0, $status );
 		$this->assertSame( array(), $output );
+	}
+
+	public function test_an_upgrade_puts_back_what_went_missing(): void {
+		wp_clear_scheduled_hook( Retention::HOOK );
+		delete_option( Settings::OPTION );
+		get_role( 'administrator' )?->remove_cap( Admin::CAPABILITY );
+		update_option( Schema::VERSION_OPTION, '1' );
+
+		Installer::maybe_upgrade();
+
+		$this->assertNotFalse( wp_next_scheduled( Retention::HOOK ) );
+		$this->assertIsArray( get_option( Settings::OPTION ) );
+		$this->assertTrue( get_role( 'administrator' )?->has_cap( Admin::CAPABILITY ) );
+	}
+
+	public function test_the_schema_version_is_autoloaded(): void {
+		global $wpdb;
+
+		update_option( Schema::VERSION_OPTION, '1' );
+		Installer::maybe_upgrade();
+
+		$this->assertContains( $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Schema::VERSION_OPTION ) ), array( 'yes', 'on', 'auto-on' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	public function test_references_count_per_year_and_restart_each_year(): void {
@@ -146,14 +179,6 @@ final class LifecycleTest extends Test_Case {
 		$this->assertSame( 'AF-' . $year . '-0002', $second['reference'] );
 		$this->assertSame( 'AF-2025-0001', $older['reference'] );
 		$this->assertSame( $second['id'], $leads->find_by_reference( $second['reference'] )['id'] ?? null );
-	}
-
-	public function test_references_go_past_9999(): void {
-		$this->make_lead( array( 'created_at' => '2024-03-01 12:00:00' ) );
-		global $wpdb;
-		$wpdb->update( Schema::leads_table(), array( 'reference' => 'AF-2024-9999' ), array( 'reference' => 'AF-2024-0001' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-
-		$this->assertSame( 'AF-2024-10000', $this->make_lead( array( 'created_at' => '2024-03-02 12:00:00' ) )['reference'] );
 	}
 
 	public function test_a_reference_taken_by_a_parallel_request_moves_to_the_next_number(): void {
@@ -209,6 +234,14 @@ final class LifecycleTest extends Test_Case {
 		}
 
 		$this->assertSame( 1, $inserts );
+	}
+
+	public function test_references_go_past_9999(): void {
+		$this->make_lead( array( 'created_at' => '2024-03-01 12:00:00' ) );
+		global $wpdb;
+		$wpdb->update( Schema::leads_table(), array( 'reference' => 'AF-2024-9999' ), array( 'reference' => 'AF-2024-0001' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		$this->assertSame( 'AF-2024-10000', $this->make_lead( array( 'created_at' => '2024-03-02 12:00:00' ) )['reference'] );
 	}
 
 	public function test_visitor_tokens_are_random_and_only_their_hash_matches(): void {

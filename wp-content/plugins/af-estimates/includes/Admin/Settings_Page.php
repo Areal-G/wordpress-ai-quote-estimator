@@ -46,7 +46,7 @@ final class Settings_Page {
 	 */
 	public function register(): void {
 		add_action( 'admin_post_' . self::TEST_LEAD, array( $this, 'send_test_lead' ) );
-		add_filter( 'option_page_capability_' . self::GROUP, static fn(): string => Admin::CAPABILITY );
+		add_filter( 'option_page_capability_' . self::GROUP, static fn(): string => Admin::SETTINGS_CAPABILITY );
 	}
 
 	/**
@@ -69,7 +69,7 @@ final class Settings_Page {
 	 * Sends a test lead to the saved webhook and reports the answer.
 	 */
 	public function send_test_lead(): void {
-		Admin::authorize( self::TEST_LEAD );
+		Admin::authorize( self::TEST_LEAD, true, Admin::SETTINGS_CAPABILITY );
 
 		$result = $this->plugin->webhooks()->send_test();
 
@@ -96,7 +96,7 @@ final class Settings_Page {
 	 * Draws the page.
 	 */
 	public function render(): void {
-		if ( ! current_user_can( Admin::CAPABILITY ) ) {
+		if ( ! current_user_can( Admin::SETTINGS_CAPABILITY ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage estimates.', 'af-estimates' ), '', array( 'response' => 403 ) );
 		}
 

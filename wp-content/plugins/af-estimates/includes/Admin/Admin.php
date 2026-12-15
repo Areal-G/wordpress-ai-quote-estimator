@@ -19,7 +19,17 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Admin {
 
-	public const CAPABILITY    = 'manage_options';
+	/**
+	 * Working the leads and the price book. Administrators get it on activation; give it to an office role to let
+	 * staff work the leads without making them administrators.
+	 */
+	public const CAPABILITY = 'manage_af_estimates';
+
+	/**
+	 * The settings hold the API key and the webhook secret, so they stay with the site's administrators.
+	 */
+	public const SETTINGS_CAPABILITY = 'manage_options';
+
 	public const LEADS_PAGE    = 'af-estimates';
 	public const PRICE_BOOK    = 'af-estimates-price-book';
 	public const SETTINGS_PAGE = 'af-estimates-settings';
@@ -80,7 +90,8 @@ final class Admin {
 	 * @param Price_Book_Page $price_book Price book page.
 	 */
 	private function add_menu( Leads_Page $leads, Settings_Page $settings, Price_Book_Page $price_book ): void {
-		$new_count = $this->plugin->leads()->status_counts()['new'] ?? 0;
+		// The count is cached and only read for users who see the menu.
+		$new_count = current_user_can( self::CAPABILITY ) ? $this->plugin->leads()->new_count() : 0;
 		$bubble    = '';
 
 		if ( $new_count > 0 ) {
@@ -105,7 +116,7 @@ final class Admin {
 
 		$this->hooks[] = (string) add_submenu_page( self::LEADS_PAGE, __( 'Leads', 'af-estimates' ), __( 'Leads', 'af-estimates' ), self::CAPABILITY, self::LEADS_PAGE, array( $leads, 'render' ) );
 		$this->hooks[] = (string) add_submenu_page( self::LEADS_PAGE, __( 'Price book', 'af-estimates' ), __( 'Price book', 'af-estimates' ), self::CAPABILITY, self::PRICE_BOOK, array( $price_book, 'render' ) );
-		$this->hooks[] = (string) add_submenu_page( self::LEADS_PAGE, __( 'Estimate settings', 'af-estimates' ), __( 'Settings', 'af-estimates' ), self::CAPABILITY, self::SETTINGS_PAGE, array( $settings, 'render' ) );
+		$this->hooks[] = (string) add_submenu_page( self::LEADS_PAGE, __( 'Estimate settings', 'af-estimates' ), __( 'Settings', 'af-estimates' ), self::SETTINGS_CAPABILITY, self::SETTINGS_PAGE, array( $settings, 'render' ) );
 
 		add_action( 'load-' . $this->hooks[0], array( $leads, 'load' ) );
 		add_action( 'load-' . $this->hooks[2], array( $price_book, 'load' ) );
