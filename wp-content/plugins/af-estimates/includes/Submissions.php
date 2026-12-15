@@ -33,6 +33,7 @@ defined( 'ABSPATH' ) || exit;
 final class Submissions {
 
 	public const SITE_BUCKET          = 'site';
+	public const LEADS_BUCKET         = 'leads';
 	public const EMAIL_RESEND_SECONDS = 10 * MINUTE_IN_SECONDS;
 	public const MAX_ANSWER_LENGTH    = 300;
 
@@ -155,6 +156,12 @@ final class Submissions {
 
 		if ( null !== $limited ) {
 			return $limited;
+		}
+
+		$busy = $this->lead_limit();
+
+		if ( null !== $busy ) {
+			return $busy;
 		}
 
 		if ( ! $this->in_service_area( $request['zip'] ) ) {
@@ -425,6 +432,39 @@ final class Submissions {
 				'status'  => 'not_a_job',
 				'message' => __( "This form is for renovation estimates. If you have a project in mind, tell us about it and we'll price it.", 'af-estimates' ),
 			)
+		);
+	}
+
+	/**
+	 * A 429 when the site has saved its hourly cap of leads, otherwise counts the request and returns null.
+	 *
+	 * Every saved lead sends two emails, priced or not, so this caps how many emails strangers can make the site
+	 * send, even when the estimating limit has already moved requests to pricing by hand. The cap is twice the
+	 * site's estimate limit (at least 20) and can be changed with the af_estimates_lead_cap filter.
+	 */
+	private function lead_limit(): ?Answer {
+		/**
+		 * Filters how many requests the site saves as leads per hour.
+		 *
+		 * @param int $cap Twice the hourly estimate limit, at least 20.
+		 */
+		$cap         = max( 1, (int) apply_filters( 'af_estimates_lead_cap', max( 20, 2 * $this->settings->site_limit() ) ) );
+		$retry_after = $this->limiter->consume( self::LEADS_BUCKET, $cap );
+
+		if ( 0 === $retry_after ) {
+			return null;
+		}
+
+		$phone = $this->settings->phone();
+
+		return Answer::error(
+			'af_busy',
+			'' !== $phone
+				/* translators: %s: phone number. */
+				? sprintf( __( 'We’re getting a lot of requests right now. Try again in a few minutes, or call us at %s.', 'af-estimates' ), $phone )
+				: __( 'We’re getting a lot of requests right now. Try again in a few minutes.', 'af-estimates' ),
+			429,
+			array( 'retry_after' => $retry_after )
 		);
 	}
 

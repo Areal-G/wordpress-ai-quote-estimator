@@ -168,6 +168,50 @@ final class OutputValidatorTest extends Test_Case {
 		$this->assertFalse( Output_Validator::mentions_money( 'A 12 by 10 ft floor, 120 sq ft, built in 1962' ) );
 	}
 
+	/**
+	 * Contact details a description could smuggle into the visitor's email.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function contact_provider(): array {
+		return array(
+			'link'          => array( 'See https://spam.example/offer for details' ),
+			'www'           => array( 'Details at www.spam.example' ),
+			'bare domain'   => array( 'Order from cheap-pills.com today' ),
+			'email address' => array( 'Write to deals@spam.example' ),
+			'phone number'  => array( 'Call (555) 010-4477 now' ),
+			'phone, intl'   => array( 'Ring +44 20 7946 0958' ),
+		);
+	}
+
+	/**
+	 * Free text with a link, address or phone number is dropped, like money.
+	 *
+	 * @dataProvider contact_provider
+	 *
+	 * @param string $text Text with contact details.
+	 */
+	public function test_free_text_with_contact_details_is_dropped( string $text ): void {
+		$this->assertTrue( Output_Validator::mentions_contact( $text ) );
+
+		$output = $this->validate(
+			array(
+				'summary'     => $text,
+				'assumptions' => array( $text, 'The layout stays' ),
+			)
+		);
+
+		$this->assertNotNull( $output );
+		$this->assertSame( '', $output['summary'] );
+		$this->assertSame( array( 'The layout stays' ), $output['assumptions'] );
+	}
+
+	public function test_measurements_and_years_are_not_contact_details(): void {
+		foreach ( array( 'A 12 by 10 ft floor, 120 sq ft, built in 1962', 'Built 1960-1990, walls 8 ft', 'Cabinets 30, 36 and 42 in. wide', 'Semi-custom cabinets, installed' ) as $text ) {
+			$this->assertFalse( Output_Validator::mentions_contact( $text ), $text );
+		}
+	}
+
 	public function test_at_most_three_questions_are_kept(): void {
 		$question = array(
 			'question' => 'Question',

@@ -82,7 +82,29 @@ final class Output_Validator {
 	}
 
 	/**
-	 * Checks and cleans a decoded answer. Returns null when the answer cannot be used at all.
+	 * Whether text holds a link, a web or email address, or a phone number (ten digits or more in one run).
+	 *
+	 * @param string $text Text from the model.
+	 */
+	public static function mentions_contact( string $text ): bool {
+		if ( 1 === preg_match( '~(://|www\.|[\w.+-]+@[\w-]+\.|\b[\w-]+\.(com|net|org|info|biz|io|co|ru|xyz|top|link|click|site|online|shop)\b)~i', $text ) ) {
+			return true;
+		}
+
+		preg_match_all( '/\+?\d[\d\s().-]*\d/', $text, $runs );
+
+		foreach ( $runs[0] as $run ) {
+			if ( strlen( (string) preg_replace( '/\D/', '', $run ) ) >= 10 ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Checks and cleans a decoded answer.
+Returns null when the answer cannot be used at all.
 	 *
 	 * @param array<mixed> $raw Decoded answer.
 	 * @return Output|null
@@ -274,6 +296,12 @@ final class Output_Validator {
 		$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $value ) ) );
 
 		if ( self::mentions_money( $text ) ) {
+			return null;
+		}
+
+		// The text is shown on the page and emailed to the address the visitor typed, so a link, address or phone number
+		// copied from the description would let anyone send it from this site.
+		if ( self::mentions_contact( $text ) ) {
 			return null;
 		}
 
