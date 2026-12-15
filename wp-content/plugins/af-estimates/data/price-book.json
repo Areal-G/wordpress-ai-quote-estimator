@@ -1,4 +1,5 @@
 {
+	"format": 2,
 	"currency": "USD",
 	"management_percent": 12,
 	"round_to": 100,
@@ -6,33 +7,33 @@
 		"kitchen": {
 			"label": "Kitchen",
 			"tiers": [
-				["Refresh", 18000, 30000],
-				["Remodel", 38000, 65000],
-				["Full rebuild", 65000, 110000]
+				{ "label": "Refresh", "low": 18000, "high": 30000 },
+				{ "label": "Remodel", "low": 38000, "high": 65000 },
+				{ "label": "Full rebuild", "low": 65000, "high": 110000 }
 			]
 		},
 		"bathroom": {
 			"label": "Bathroom",
 			"tiers": [
-				["Refresh", 16000, 22000],
-				["Remodel", 22000, 32000],
-				["Full rebuild", 32000, 42000]
+				{ "label": "Refresh", "low": 16000, "high": 22000 },
+				{ "label": "Remodel", "low": 22000, "high": 32000 },
+				{ "label": "Full rebuild", "low": 32000, "high": 42000 }
 			]
 		},
 		"basement": {
 			"label": "Basement",
 			"tiers": [
-				["Finish", 35000, 55000],
-				["Finish with bathroom", 55000, 75000],
-				["Suite", 75000, 95000]
+				{ "label": "Finish", "low": 35000, "high": 55000 },
+				{ "label": "Finish with bathroom", "low": 55000, "high": 75000 },
+				{ "label": "Suite", "low": 75000, "high": 95000 }
 			]
 		},
 		"several": {
 			"label": "Several rooms",
 			"tiers": [
-				["Two rooms", 90000, 140000],
-				["Floor", 140000, 200000],
-				["Whole home", 200000, 260000]
+				{ "label": "Two rooms", "low": 90000, "high": 140000 },
+				{ "label": "Floor", "low": 140000, "high": 200000 },
+				{ "label": "Whole home", "low": 200000, "high": 260000 }
 			]
 		},
 		"other": {

@@ -34,6 +34,16 @@ final class Price_Book {
 	public const ROUNDING          = array( 1, 10, 50, 100, 500, 1000 );
 
 	/**
+	 * The stored shape's version. Version 1 kept tiers as [label, low, high] lists; they are still read.
+	 */
+	public const FORMAT = 2;
+
+	/**
+	 * The only currency the plugin prices in.
+	 */
+	public const CURRENCY = 'USD';
+
+	/**
 	 * Items keyed by their key.
 	 *
 	 * @var array<string, Item>
@@ -181,6 +191,11 @@ final class Price_Book {
 			return null;
 		}
 
+		// Prices are whole US dollars; a book in another currency would be shown with the wrong sign.
+		if ( self::CURRENCY !== ( $data['currency'] ?? self::CURRENCY ) ) {
+			return null;
+		}
+
 		$project_types = array();
 
 		foreach ( $data['project_types'] as $slug => $type ) {
@@ -190,15 +205,14 @@ final class Price_Book {
 
 			$tiers = array();
 
-			foreach ( is_array( $type['tiers'] ?? null ) ? $type['tiers'] : array() as $tier ) {
-				if ( is_array( $tier ) && 3 === count( $tier ) ) {
-					list( $label, $low, $high ) = array_values( $tier );
-					$tiers[]                    = array(
-						'label' => (string) $label,
-						'low'   => (int) $low,
-						'high'  => (int) $high,
-					);
+			foreach ( is_array( $type['tiers'] ?? null ) ? $type['tiers'] : array() as $raw_tier ) {
+				$tier = self::tier_from( $raw_tier );
+
+				if ( null === $tier ) {
+					return null;
 				}
+
+				$tiers[] = $tier;
 			}
 
 			$project_types[ $slug ] = array(
@@ -231,28 +245,48 @@ final class Price_Book {
 	}
 
 	/**
-	 * The stored shape, the same as data/price-book.json.
+	 * A tier from the stored shape: a {label, low, high} object, or a [label, low, high] list from version 1. Null when
+	 * the label is empty or the prices are not whole dollars with low at most high.
 	 *
-	 * @return array{currency: string, management_percent: int, round_to: int, project_types: array<string, array{label: string, tiers: list<array{0: string, 1: int, 2: int}>}>, items: list<Item>}
+	 * @param mixed $raw Stored tier.
+	 * @return Tier|null
 	 */
-	public function to_array(): array {
-		$project_types = array();
+	private static function tier_from( mixed $raw ): ?array {
+		if ( ! is_array( $raw ) ) {
+			return null;
+		}
 
-		foreach ( $this->project_types as $slug => $type ) {
-			$project_types[ $slug ] = array(
-				'label' => $type['label'],
-				'tiers' => array_map(
-					static fn( array $tier ): array => array( $tier['label'], $tier['low'], $tier['high'] ),
-					$type['tiers']
-				),
-			);
+		if ( array_is_list( $raw ) && 3 === count( $raw ) ) {
+			$raw = array_combine( array( 'label', 'low', 'high' ), $raw );
+		}
+
+		$label = $raw['label'] ?? null;
+		$low   = filter_var( $raw['low'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+		$high  = filter_var( $raw['high'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0 ) ) );
+
+		if ( ! is_string( $label ) || '' === trim( $label ) || false === $low || false === $high || $low > $high ) {
+			return null;
 		}
 
 		return array(
+			'label' => trim( $label ),
+			'low'   => $low,
+			'high'  => $high,
+		);
+	}
+
+	/**
+	 * The stored shape, the same as data/price-book.json.
+	 *
+	 * @return array{format: int, currency: string, management_percent: int, round_to: int, project_types: array<string, ProjectType>, items: list<Item>}
+	 */
+	public function to_array(): array {
+		return array(
+			'format'             => self::FORMAT,
 			'currency'           => $this->currency(),
 			'management_percent' => $this->management_percent,
 			'round_to'           => $this->round_to,
-			'project_types'      => $project_types,
+			'project_types'      => $this->project_types,
 			'items'              => array_values( $this->items ),
 		);
 	}
@@ -268,7 +302,7 @@ final class Price_Book {
 	 * Prices are whole US dollars.
 	 */
 	public function currency(): string {
-		return 'USD';
+		return self::CURRENCY;
 	}
 
 	/**

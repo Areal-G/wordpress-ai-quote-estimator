@@ -58,6 +58,92 @@ final class PriceBookTest extends Test_Case {
 		$this->assertContains( 'demolition.kitchen', $book->keys() );
 	}
 
+	public function test_tiers_are_stored_as_named_fields_with_a_format_version(): void {
+		$stored = Price_Book::bundled()->to_array();
+
+		$this->assertSame( Price_Book::FORMAT, $stored['format'] );
+		$this->assertSame(
+			array(
+				'label' => 'Refresh',
+				'low'   => 18000,
+				'high'  => 30000,
+			),
+			$stored['project_types']['kitchen']['tiers'][0]
+		);
+	}
+
+	public function test_a_version_1_book_with_list_tiers_is_still_read(): void {
+		$stored = Price_Book::bundled()->to_array();
+
+		unset( $stored['format'] );
+		$stored['project_types']['kitchen']['tiers'] = array( array( 'Refresh', 19000, 31000 ) );
+
+		$book = Price_Book::from_array( $stored );
+
+		$this->assertNotNull( $book );
+		$this->assertSame(
+			array(
+				array(
+					'label' => 'Refresh',
+					'low'   => 19000,
+					'high'  => 31000,
+				),
+			),
+			$book->tiers( 'kitchen' )
+		);
+	}
+
+	/**
+	 * Stored books that can't be used as they are.
+	 *
+	 * @return array<string, array{0: array<string, mixed>}>
+	 */
+	public function unusable_book_provider(): array {
+		return array(
+			'another currency' => array( array( 'currency' => 'CAD' ) ),
+			'tier low > high'  => array( array( 'tier' => array( 'Refresh', 30000, 18000 ) ) ),
+			'tier no label'    => array(
+				array(
+					'tier' => array(
+						'label' => ' ',
+						'low'   => 1,
+						'high'  => 2,
+					),
+				),
+			),
+			'tier text price'  => array(
+				array(
+					'tier' => array(
+						'label' => 'Refresh',
+						'low'   => 'cheap',
+						'high'  => 2,
+					),
+				),
+			),
+			'tier two values'  => array( array( 'tier' => array( 'Refresh', 18000 ) ) ),
+		);
+	}
+
+	/**
+	 * A wrong currency or tier makes the whole book unusable rather than being dropped quietly, so the owner is
+	 * told and the last good book is used.
+	 *
+	 * @dataProvider unusable_book_provider
+	 *
+	 * @param array<string, mixed> $change What is wrong.
+	 */
+	public function test_a_wrong_currency_or_tier_makes_the_book_unusable( array $change ): void {
+		$stored = Price_Book::bundled()->to_array();
+
+		if ( isset( $change['currency'] ) ) {
+			$stored['currency'] = $change['currency'];
+		} else {
+			$stored['project_types']['kitchen']['tiers'][1] = $change['tier'];
+		}
+
+		$this->assertNull( Price_Book::from_array( $stored ) );
+	}
+
 	public function test_a_broken_saved_book_falls_back_to_the_last_good_one_and_says_so(): void {
 		$book = Price_Book::load()->with_totals( 15, 500 );
 		$book->save();
