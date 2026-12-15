@@ -32,6 +32,7 @@ final class Request_Validator {
 	public const MIN_DESCRIPTION = 30;
 	public const MAX_DESCRIPTION = 2000;
 	public const MAX_NAME        = 120;
+	public const MAX_NAME_WORDS  = 6;
 	public const MAX_PHONE       = 30;
 	public const MAX_EMAIL       = 190;
 
@@ -101,6 +102,8 @@ final class Request_Validator {
 		} elseif ( mb_strlen( $raw_name ) > self::MAX_NAME ) {
 			/* translators: %d: maximum number of characters. */
 			$errors['name'] = sprintf( __( 'Keep your name to %d characters or fewer.', 'af-estimates' ), self::MAX_NAME );
+		} elseif ( ! self::is_plain_name( $name ) ) {
+			$errors['name'] = __( 'Enter just your name, without links or email addresses.', 'af-estimates' );
 		}
 
 		$email = is_string( $params['email'] ?? null ) ? $params['email'] : '';
@@ -208,6 +211,23 @@ final class Request_Validator {
 				'type'        => 'string',
 			),
 		);
+	}
+
+	/**
+	 * Whether a name looks like a name: no link, web or email address, and not a sentence. The name is quoted in
+	 * the emails the site sends, so a "name" carrying a link would turn the form into a way to mail anyone a link
+	 * from this site.
+	 *
+	 * @param string $name Trimmed name.
+	 */
+	public static function is_plain_name( string $name ): bool {
+		if ( 1 === preg_match( '~(://|www\.|@|\.(com|net|org|info|biz|io|co|ru|xyz|top|link|click|site|online|shop)\b)~i', $name ) ) {
+			return false;
+		}
+
+		$words = preg_split( '/\s+/u', $name );
+
+		return is_array( $words ) && count( $words ) <= self::MAX_NAME_WORDS;
 	}
 
 	/**

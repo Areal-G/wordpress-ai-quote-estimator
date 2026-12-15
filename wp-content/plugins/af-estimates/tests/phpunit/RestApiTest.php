@@ -585,6 +585,65 @@ final class RestApiTest extends Test_Case {
 		$this->assertCount( 2, ( new Event_Repository() )->for_lead( $lead['id'], 'email' ) );
 	}
 
+	public function test_the_hourly_lead_cap_refuses_before_anything_is_saved(): void {
+		add_filter( 'af_estimates_lead_cap', static fn(): int => 2 );
+		self::set_settings( array( 'visitor_limit' => 20 ) );
+
+		$this->kitchen_estimate();
+		$this->kitchen_estimate();
+		$response = $this->post_json( '/estimates', $this->kitchen_request() );
+
+		$this->assertSame( 429, $response->get_status() );
+		$this->assertSame( 'af_busy', self::data( $response )['code'] );
+		$this->assertSame( 2, self::lead_count() );
+		$this->assertCount( 2, $this->api_calls );
+	}
+
+	public function test_the_lead_cap_also_counts_requests_priced_by_hand(): void {
+		add_filter( 'af_estimates_lead_cap', static fn(): int => 1 );
+		self::set_settings( array( 'service_area' => array( '984' ) ) );
+
+		$this->assertSame( 200, $this->post_json( '/estimates', $this->kitchen_request( array( 'zip' => '10001' ) ) )->get_status() );
+		$this->assertSame( 429, $this->post_json( '/estimates', $this->kitchen_request( array( 'zip' => '10001' ) ) )->get_status() );
+		$this->assertSame( 1, self::lead_count() );
+	}
+
+	/**
+	 * Names that carry links or addresses.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function linked_name_provider(): array {
+		return array(
+			'url'      => array( 'Win a prize https://spam.example/x' ),
+			'www'      => array( 'Visit www.spam.example' ),
+			'domain'   => array( 'cheap-pills.com' ),
+			'email'    => array( 'me@spam.example' ),
+			'sentence' => array( 'Hello there this is a message for you' ),
+		);
+	}
+
+	/**
+	 * A name is quoted in emails, so it cannot carry a link.
+	 *
+	 * @dataProvider linked_name_provider
+	 *
+	 * @param string $name Name.
+	 */
+	public function test_a_name_with_a_link_is_refused( string $name ): void {
+		$data = self::data( $this->post_json( '/estimates', $this->kitchen_request( array( 'name' => $name ) ) ) );
+
+		$this->assertSame( 'af_invalid_request', $data['code'] );
+		$this->assertSame( 'Enter just your name, without links or email addresses.', $data['data']['params']['name'] );
+		$this->assertSame( 0, self::lead_count() );
+	}
+
+	public function test_ordinary_names_pass(): void {
+		foreach ( array( 'Jordan Reyes', 'Mary-Kate O’Neil', 'Nguyễn Văn An', 'J. R. Smith Jr.' ) as $name ) {
+			$this->assertTrue( \AlderFinch\Estimates\Request_Validator::is_plain_name( $name ), $name );
+		}
+	}
+
 	public function test_block_config_gives_the_block_what_it_needs(): void {
 		$config = \AlderFinch\Estimates\block_config();
 
