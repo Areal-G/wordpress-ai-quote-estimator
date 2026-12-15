@@ -20,7 +20,8 @@
 		"test:playground": "node --test \"playground/test/*.test.mjs\"",
 		"test:e2e": "playwright test",
 		"test:lighthouse": "node tests/lighthouse/run.mjs",
-		"playground": "npx --yes @wp-playground/cli@3 server --port=8643 --blueprint=playground/blueprint-local.json --mount-dir wp-content/themes/alder-finch /wordpress/wp-content/themes/alder-finch --mount-dir wp-content/plugins/af-estimates /wordpress/wp-content/plugins/af-estimates --mount-dir docker/seed /wordpress/wp-content/alder-finch-demo/seed --mount-dir playground /wordpress/wp-content/alder-finch-demo/playground"
+		"playground": "npx --yes @wp-playground/cli@3 server --port=8643 --blueprint=playground/blueprint-local.json --mount-dir wp-content/themes/alder-finch /wordpress/wp-content/themes/alder-finch --mount-dir wp-content/plugins/af-estimates /wordpress/wp-content/plugins/af-estimates --mount-dir docker/seed /wordpress/wp-content/alder-finch-demo/seed --mount-dir playground /wordpress/wp-content/alder-finch-demo/playground",
+		"reset": "docker compose down -v && docker compose up -d --wait && docker compose run --rm -T cli"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
