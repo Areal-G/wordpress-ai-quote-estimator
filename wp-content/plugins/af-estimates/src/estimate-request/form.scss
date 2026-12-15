@@ -1,0 +1,909 @@
+// Estimate request block, full form: the layout, the remaining fields, the
+// progress view, the result and every other state. Loaded after style.scss,
+// and only on pages that show the full form.
+
+@use "shared" as *;
+
+// Layout ------------------------------------------------------------------
+
+.af-estimate__layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 32px;
+}
+
+.af-estimate__header {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.af-estimate__body {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+
+.af-estimate__aside {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.af-estimate[data-af-view="result"] .af-estimate__aside {
+	display: none;
+}
+
+// On a phone the side column would land below the button it is meant to
+// reassure before, so it is left out there.
+@container af-estimate (max-width: #{$medium - 0.02px}) {
+
+	.af-estimate__aside {
+		display: none;
+	}
+}
+
+@container af-estimate (min-width: #{$wide}) {
+
+	// The aside spans both rows; its extra height goes to the body row, so a
+	// short body (working, a state card) does not push the header apart.
+	.af-estimate__layout {
+		grid-template-rows: auto 1fr;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		column-gap: 40px;
+	}
+
+	.af-estimate__header,
+	.af-estimate__body {
+		grid-column: 1 / span 8;
+	}
+
+	.has-aside .af-estimate__header,
+	.has-aside .af-estimate__body {
+		grid-column: 1 / span 7;
+	}
+
+	.af-estimate__aside {
+		grid-column: 9 / span 4;
+		grid-row: 1 / span 2;
+		align-self: start;
+	}
+
+	.af-estimate[data-af-view="result"] .af-estimate__header,
+	.af-estimate[data-af-view="result"] .af-estimate__body {
+		grid-column: 1 / -1;
+	}
+}
+
+// Header ------------------------------------------------------------------
+
+.af-estimate__steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 0;
+	margin: 0 0 8px;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: color(muted);
+	list-style: none;
+
+	li + li::before {
+		margin-right: 8px;
+		color: var(--af-field-border);
+		content: "·" / "";
+	}
+
+	[aria-current="step"] {
+		color: color(spruce);
+	}
+}
+
+.af-estimate__title {
+	@include heading;
+	font-size: clamp(1.875rem, 1.2rem + 3cqi, 2.75rem);
+	line-height: 1.08;
+}
+
+.af-estimate__lead {
+	margin: 0;
+	font-size: 1.0625rem;
+}
+
+// Fields ------------------------------------------------------------------
+
+.af-estimate__form {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+}
+
+.af-estimate__field-foot {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.af-estimate__count {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.af-estimate__row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+}
+
+@container af-estimate (min-width: #{$medium}) {
+
+	.af-estimate__row--2 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.af-estimate__row--3 {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.af-estimate__contact {
+	padding-top: 28px;
+	border-top: 1px solid color(line);
+}
+
+.af-estimate__option-card {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	padding: 14px 16px;
+	cursor: pointer;
+	background: color(surface);
+	border: 1.5px solid var(--af-field-border);
+	border-radius: 12px;
+
+	input {
+		flex: none;
+		width: 18px;
+		height: 18px;
+		margin: 4px 0 0;
+		accent-color: color(spruce);
+	}
+
+	strong {
+		display: block;
+		color: color(ink);
+	}
+
+	&:has(input:checked) {
+		border-color: color(spruce);
+		box-shadow: inset 0 0 0 1px color(spruce);
+	}
+}
+
+.af-estimate__consent {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+	font-size: 0.9375rem;
+
+	input {
+		flex: none;
+		width: 18px;
+		height: 18px;
+		margin: 4px 0 0;
+		accent-color: color(spruce);
+	}
+}
+
+// Kept off-screen rather than display: none, which some bots skip.
+.af-estimate__trap {
+	position: absolute;
+	left: -10000px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.af-estimate__error {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: color(error);
+}
+
+.af-estimate__error-icon {
+	flex: none;
+	margin-top: 3px;
+
+	path {
+		stroke: color(surface);
+	}
+}
+
+.af-estimate__summary {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 16px 20px;
+	background: color(surface);
+	border: 2px solid color(error);
+	border-radius: 12px;
+
+	ul {
+		padding-left: 20px;
+		margin: 0;
+	}
+
+	// Room between the links keeps each one a 24px target (WCAG 2.5.8).
+	li + li {
+		margin-top: 8px;
+	}
+
+	a {
+		font-weight: 600;
+		color: color(error);
+	}
+}
+
+// When the page scrolls to a message, a field or a new heading, it stops
+// below the site's sticky header. A theme that already reserves the header
+// with `scroll-padding-top` sets --af-scroll-gap to the extra gap alone.
+.af-estimate--full :is(
+	.af-estimate__summary,
+	.af-estimate__field,
+	.af-estimate__title,
+	.af-estimate__state-title,
+	.af-estimate__range,
+	input,
+	select,
+	textarea
+) {
+	scroll-margin-top: var(--af-scroll-gap, calc(var(--wp--custom--header--bar-compact, 64px) + 16px));
+}
+
+.af-estimate__summary-title {
+	@include heading;
+	font-size: 1.125rem;
+}
+
+// Side column -------------------------------------------------------------
+
+.af-estimate__panel {
+	@include card;
+	border-radius: $radius-card;
+}
+
+.af-estimate__panel-title {
+	@include heading;
+	font-size: 1.375rem;
+}
+
+.af-estimate__benefits {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 0;
+	margin: 0;
+	font-size: 0.9375rem;
+	list-style: none;
+	counter-reset: af-benefit;
+
+	li {
+		display: flex;
+		gap: 12px;
+		counter-increment: af-benefit;
+
+		&::before {
+			display: grid;
+			flex: none;
+			place-items: center;
+			width: 28px;
+			height: 28px;
+			font-family: font(heading);
+			font-size: 0.875rem;
+			font-weight: 600;
+			color: color(spruce);
+			content: counter(af-benefit) / "";
+			background: color(spruce-50);
+			border-radius: 50%;
+		}
+	}
+}
+
+.af-estimate__note {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 24px;
+	font-size: 0.9375rem;
+	background: color(brass-50);
+	border-radius: $radius-card;
+
+	strong {
+		color: color(ink);
+	}
+
+	p {
+		margin: 0;
+	}
+}
+
+.af-estimate__aside :where(figure) {
+	margin: 0;
+}
+
+.af-estimate__aside :where(img) {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+	border-radius: $radius-card;
+}
+
+// State cards: working, needs a fix, too many tries, priced by hand -------
+
+.af-estimate__state {
+	@include card;
+	gap: 16px;
+	padding: 32px;
+}
+
+.af-estimate__state--note {
+	background: color(brass-50);
+	border-color: blend(brass, 25%, brass-50);
+}
+
+.af-estimate__state--narrow {
+	max-width: 46rem;
+}
+
+.af-estimate__tag {
+	margin: 0;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: color(brass-ink);
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+
+.af-estimate__state-title {
+	@include heading;
+	font-size: 1.625rem;
+	line-height: 1.2;
+}
+
+.af-estimate__state-text {
+	margin: 0;
+	font-size: 0.9375rem;
+
+	strong {
+		color: color(ink);
+	}
+}
+
+.af-estimate__progress {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 0;
+	margin: 0;
+	font-size: 0.9375rem;
+	list-style: none;
+
+	li {
+		position: relative;
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		color: color(muted);
+
+		&::before {
+			flex: none;
+			width: 20px;
+			height: 20px;
+			content: "";
+			border: 3px solid color(line);
+			border-radius: 50%;
+		}
+	}
+
+	.is-current {
+		font-weight: 600;
+		color: color(ink);
+
+		&::before {
+			border-top-color: color(spruce);
+			border-right-color: color(spruce);
+		}
+	}
+
+	.is-done {
+		color: color(body);
+
+		&::before {
+			background: color(spruce);
+			border-color: color(spruce);
+		}
+
+		// The tick: two borders of a small rotated box.
+		&::after {
+			position: absolute;
+			top: 50%;
+			left: 7px;
+			width: 6px;
+			height: 10px;
+			content: "";
+			border: solid color(surface);
+			border-width: 0 2px 2px 0;
+			transform: translateY(-60%) rotate(45deg);
+		}
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.af-estimate__progress .is-current::before {
+		animation: af-estimate-spin 0.9s linear infinite;
+	}
+}
+
+@keyframes af-estimate-spin {
+
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+.af-estimate__skeleton {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 6px;
+
+	span {
+		display: block;
+		height: 12px;
+		background: blend(line, 70%, surface);
+		border-radius: 6px;
+	}
+
+	span:first-child {
+		width: 60%;
+		height: 34px;
+	}
+
+	span:nth-child(2) {
+		width: 92%;
+	}
+
+	span:nth-child(3) {
+		width: 84%;
+	}
+
+	span:nth-child(4) {
+		width: 88%;
+	}
+}
+
+// Result ------------------------------------------------------------------
+
+.af-estimate__result-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+}
+
+.af-estimate__result-main,
+.af-estimate__result-side {
+	display: contents;
+}
+
+// One column on small screens, in the order a visitor needs things.
+.af-estimate__range {
+	order: 1;
+}
+
+.af-estimate__visit {
+	order: 2;
+}
+
+.af-estimate__lines {
+	order: 3;
+}
+
+.af-estimate__questions {
+	order: 4;
+}
+
+.af-estimate__assumed {
+	order: 5;
+}
+
+.af-estimate__disclosure {
+	order: 6;
+}
+
+@container af-estimate (min-width: #{$wide}) {
+
+	.af-estimate__result-grid {
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		gap: 32px;
+		align-items: start;
+	}
+
+	.af-estimate__result-main,
+	.af-estimate__result-side {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.af-estimate__result-main {
+		grid-column: 1 / span 8;
+		gap: 24px;
+	}
+
+	.af-estimate__result-side {
+		grid-column: 9 / span 4;
+		gap: 20px;
+	}
+}
+
+.af-estimate__range {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	padding: 24px 20px;
+	color: var(--af-on-ink);
+	background: color(ink);
+	border-radius: 18px;
+
+	&:focus-visible {
+		outline-offset: 4px;
+	}
+}
+
+// A short glow on the price after the answers change it.
+@media (prefers-reduced-motion: no-preference) {
+
+	.af-estimate__range.is-updated .af-estimate__range-amount {
+		animation: af-estimate-updated 1.6s ease-out;
+	}
+}
+
+@keyframes af-estimate-updated {
+
+	from {
+		color: var(--af-brass-band);
+	}
+}
+
+@container af-estimate (min-width: #{$medium}) {
+
+	.af-estimate__range {
+		padding: 36px;
+		border-radius: $radius-big;
+	}
+}
+
+.af-estimate__range-top {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.af-estimate__range-title {
+	margin: 0;
+	font-family: font(body);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: var(--af-on-ink);
+}
+
+.af-estimate__badge {
+	padding: 4px 12px;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: color(ink);
+	background: var(--af-brass-band);
+	border-radius: 999px;
+}
+
+.af-estimate__range-amount {
+	@include heading;
+	font-size: clamp(2.375rem, 1rem + 6cqi, 4rem);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.05;
+	color: color(surface);
+}
+
+.af-estimate__bar {
+	position: relative;
+	height: 10px;
+	background: blend(surface, 12%, ink);
+	border-radius: 999px;
+}
+
+.af-estimate__bar-band {
+	position: absolute;
+	inset: 0 var(--af-band-end) 0 var(--af-band-start);
+	min-width: 10px;
+	background: var(--af-brass-band);
+	border-radius: 999px;
+}
+
+.af-estimate__tiers {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: -12px;
+	font-size: 0.8125rem;
+	color: var(--af-on-ink-muted);
+}
+
+.af-estimate__range-note {
+	margin: 0;
+	font-size: 0.9375rem;
+}
+
+.af-estimate__card-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.af-estimate__card-title {
+	@include heading;
+	font-size: clamp(1.3125rem, 1rem + 1cqi, 1.5rem);
+}
+
+// The table reads well on a wide screen; small screens get a list instead.
+.af-estimate__table {
+	display: none;
+	width: 100%;
+	font-size: 0.9375rem;
+	border-collapse: collapse;
+
+	th,
+	td {
+		padding: 13px 12px;
+		text-align: left;
+		vertical-align: top;
+		border-top: 1px solid var(--af-divider);
+	}
+
+	thead th {
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: color(muted);
+		border-top: 0;
+	}
+
+	tbody th {
+		font-weight: 400;
+	}
+
+	tfoot th,
+	tfoot td {
+		font-weight: 700;
+		color: color(ink);
+		border-top: 2px solid color(ink);
+	}
+
+	.is-number {
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+		white-space: nowrap;
+	}
+}
+
+.af-estimate__line-note {
+	display: block;
+	font-size: 0.8125rem;
+	color: color(muted);
+}
+
+.af-estimate__list {
+	display: flex;
+	flex-direction: column;
+
+	ul {
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+}
+
+.af-estimate__list-row {
+	display: flex;
+	gap: 12px;
+	justify-content: space-between;
+	padding: 12px 0;
+	margin: 0;
+	font-size: 0.9375rem;
+	border-top: 1px solid var(--af-divider);
+}
+
+.af-estimate__list-amount {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: color(ink);
+	white-space: nowrap;
+}
+
+.af-estimate__list-more {
+	padding: 12px 0;
+	border-top: 1px solid var(--af-divider);
+
+	summary {
+		min-height: 28px;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: color(spruce);
+		cursor: pointer;
+	}
+
+	.af-estimate__list-row:first-of-type {
+		margin-top: 12px;
+	}
+}
+
+.af-estimate__list-total {
+	font-weight: 700;
+	color: color(ink);
+	border-top: 2px solid color(ink);
+}
+
+@container af-estimate (min-width: #{$medium}) {
+
+	.af-estimate__table {
+		display: table;
+	}
+
+	.af-estimate__list {
+		display: none;
+	}
+}
+
+.af-estimate__question {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+	border: 0;
+
+	legend {
+		float: left;
+		width: 100%;
+		padding: 0;
+		margin-bottom: 10px;
+		font-weight: 600;
+		color: color(ink);
+	}
+
+	.af-estimate__chips {
+		clear: both;
+	}
+
+	& + & {
+		padding-top: 20px;
+		border-top: 1px solid var(--af-divider);
+	}
+}
+
+.af-estimate__stepper {
+	display: flex;
+	gap: 12px;
+
+	.af-estimate__button {
+		flex: 1;
+		padding-inline: 12px;
+		white-space: nowrap;
+	}
+}
+
+.af-estimate__back {
+	align-self: flex-start;
+	min-height: 32px;
+	padding: 0;
+	font: inherit;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: color(spruce);
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+	cursor: pointer;
+	background: none;
+	border: 0;
+
+	&:hover {
+		color: var(--af-spruce-strong);
+	}
+}
+
+.af-estimate__step-count {
+	font-size: 0.8125rem;
+	color: color(muted);
+}
+
+// Small screens ask one question at a time; wide screens show them all.
+@container af-estimate (max-width: #{$medium - 0.02px}) {
+
+	.af-estimate__question:not(.is-current),
+	.af-estimate__questions:not(.is-last-step) .af-estimate__update {
+		display: none;
+	}
+
+	.af-estimate__question + .af-estimate__question {
+		padding-top: 0;
+		border-top: 0;
+	}
+
+	.af-estimate__questions.is-last-step .af-estimate__stepper {
+		display: none;
+	}
+}
+
+@container af-estimate (min-width: #{$medium}) {
+
+	.af-estimate__stepper,
+	.af-estimate__back,
+	.af-estimate__step-count {
+		display: none;
+	}
+}
+
+.af-estimate__visit {
+	@include card;
+	border: 2px solid color(spruce);
+
+	p {
+		margin: 0;
+		font-size: 0.9375rem;
+	}
+}
+
+.af-estimate__assumed {
+	gap: 12px;
+	font-size: 0.9375rem;
+
+	ul {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding-left: 20px;
+		margin: 0;
+	}
+
+	.af-estimate__card-title {
+		font-size: 1.25rem;
+	}
+
+	.af-estimate__card-title + .af-estimate__card-title,
+	ul + .af-estimate__card-title {
+		margin-top: 8px;
+	}
+}
+
+.af-estimate__disclosure {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	margin: 0;
+	font-size: 0.8125rem;
+	color: color(muted);
+
+	svg {
+		flex: none;
+		margin-top: 3px;
+	}
+}
