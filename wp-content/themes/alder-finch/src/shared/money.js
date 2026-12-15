@@ -3,7 +3,9 @@
  */
 
 /**
- * Short amount: 18000 becomes "$18k", 1500 becomes "$1.5k", 900 stays "$900".
+ * Short amount, by the plugin's Money::short() rule: one decimal under $10k,
+ * whole thousands from there. 18000 becomes "$18k", 12500 "$13k", 1500
+ * "$1.5k"; 900 stays "$900".
  *
  * @param {number} dollars Whole dollars.
  * @return {string} Formatted amount.
@@ -13,7 +15,10 @@ export function formatShort(dollars) {
 		return `$${dollars}`;
 	}
 
-	const thousands = Math.round(dollars / 100) / 10;
+	const thousands =
+		Math.abs(dollars) < 10000
+			? Math.round(dollars / 100) / 10
+			: Math.round(dollars / 1000);
 
 	return `$${thousands.toFixed(1).replace(/\.0$/, '')}k`;
 }

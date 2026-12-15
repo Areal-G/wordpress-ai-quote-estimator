@@ -29,6 +29,8 @@ final class Money_Test extends TestCase {
 			'thousands'        => array( 18000, '$18k' ),
 			'over a hundred k' => array( 110000, '$110k' ),
 			'one decimal'      => array( 1500, '$1.5k' ),
+			'just under 10k'   => array( 9940, '$9.9k' ),
+			'whole from 10k'   => array( 12500, '$13k' ),
 			'round thousand'   => array( 1000, '$1k' ),
 			'under a thousand' => array( 999, '$999' ),
 			'zero'             => array( 0, '$0' ),
