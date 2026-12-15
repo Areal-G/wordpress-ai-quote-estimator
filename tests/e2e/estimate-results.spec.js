@@ -68,7 +68,7 @@ test.describe('a priced estimate', () => {
 			await expect(total).toContainText('$30,300');
 			await expect(total).toContainText('$42,700');
 		} else {
-			await expect(total).toContainText('$30.3–42.7K');
+			await expect(total).toContainText('$30k–$43k');
 		}
 
 		await estimatePage.expectQuestions(KITCHEN_QUESTIONS);

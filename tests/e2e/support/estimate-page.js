@@ -83,8 +83,9 @@ export class EstimatePage {
 		});
 		// Small screens ask the follow-up questions one at a time.
 		this.nextQuestion = page.getByRole('button', { name: 'Next question' });
+		// "Send it again" once a copy has gone out.
 		this.emailCopy = page.getByRole('button', {
-			name: 'Email me this estimate',
+			name: /^(Email me this estimate|Send it again)$/,
 		});
 		// "We'll price this by hand instead", or "We'll check this one by
 		// hand" when the home is outside the service area.
