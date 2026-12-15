@@ -103,10 +103,14 @@ final class LifecycleTest extends Test_Case {
 		$this->assertFalse( wp_next_scheduled( Retention::HOOK ) );
 		$this->assertFalse( get_transient( Lead_Repository::NEW_COUNT_TRANSIENT ) );
 		$this->assertSame( '', get_user_meta( 1, Notices::META, true ) );
-		$this->assertFalse( get_role( 'administrator' )?->has_cap( Admin::CAPABILITY ) );
+		$role = get_role( 'administrator' );
+		$this->assertInstanceOf( \WP_Role::class, $role );
+		$this->assertFalse( $role->has_cap( Admin::CAPABILITY ) );
 
 		Installer::activate();
-		$this->assertTrue( get_role( 'administrator' )?->has_cap( Admin::CAPABILITY ) );
+		$role = get_role( 'administrator' );
+		$this->assertInstanceOf( \WP_Role::class, $role );
+		$this->assertTrue( $role->has_cap( Admin::CAPABILITY ) );
 	}
 
 	public function test_the_uninstall_file_removes_the_data_when_wordpress_runs_it(): void {

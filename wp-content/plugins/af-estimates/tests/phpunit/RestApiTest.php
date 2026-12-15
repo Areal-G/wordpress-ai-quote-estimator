@@ -609,8 +609,8 @@ final class RestApiTest extends Test_Case {
 		);
 		$this->kitchen_estimate();
 
-		require_once ABSPATH . WPINC . '/PHPMailer/PHPMailer.php';
-		require_once ABSPATH . WPINC . '/PHPMailer/Exception.php';
+		require_once ABSPATH . 'wp-includes/PHPMailer/PHPMailer.php';
+		require_once ABSPATH . 'wp-includes/PHPMailer/Exception.php';
 
 		$from     = '';
 		$alt_body = '';
@@ -625,7 +625,7 @@ final class RestApiTest extends Test_Case {
 				return true;
 			},
 			10,
-			2
+			0
 		);
 		add_filter( 'pre_wp_mail', array( $this, 'catch_mail' ), 11, 2 );
 		$this->run_email_jobs();

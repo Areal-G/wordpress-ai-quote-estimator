@@ -288,6 +288,8 @@ final class Lead_Repository {
 
 	/**
 	 * How many leads are new, for the admin menu badge; cached until a lead is added, changed or deleted.
+	 *
+	 * @phpstan-impure It reads the database (or the cache), which changes between calls.
 	 */
 	public function new_count(): int {
 		$cached = get_transient( self::NEW_COUNT_TRANSIENT );
